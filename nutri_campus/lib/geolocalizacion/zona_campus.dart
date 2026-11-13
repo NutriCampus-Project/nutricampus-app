@@ -34,6 +34,7 @@ class ZonaCampus {
     return dentro;
   }
 
+
   /// Distancia mínima (en metros) del punto al borde del polígono.
   double distanciaAlBordeM(double lat, double lng) {
     final kx = _metrosPorGrado * math.cos(lat * math.pi / 180);

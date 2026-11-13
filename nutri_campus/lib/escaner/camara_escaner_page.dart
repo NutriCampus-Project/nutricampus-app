@@ -23,11 +23,13 @@ class _CamaraEscanerPageState extends State<CamaraEscanerPage> {
     _init = _controller.initialize();
   }
 
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
+
 
   @override
   Widget build(BuildContext context) => Scaffold(

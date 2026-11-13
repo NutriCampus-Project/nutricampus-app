@@ -12,6 +12,7 @@ void main() {
     PuntoGeo(-15.82304975876398, -70.01996250086003),
   ]);
 
+
   test('P05: punto dentro del campus (centro)', () {
     expect(zona.contiene(-15.824007, -70.015913), isTrue);
     expect(zona.permiteUbicacion(-15.824007, -70.015913), isTrue);

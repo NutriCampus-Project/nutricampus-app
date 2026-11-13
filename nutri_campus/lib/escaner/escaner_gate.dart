@@ -24,6 +24,7 @@ final geoService = GeolocalizacionService(
   bloquearUbicacionSimulada: !kDebugMode,
 );
 
+
 /// Se invoca al pulsar "Escanear alimento" (UC06).
 /// La cámara solo se crea si la ubicación fue validada (RF05).
 Future<void> onEscanearPressed(BuildContext context) async {
@@ -55,6 +56,7 @@ Future<void> onEscanearPressed(BuildContext context) async {
     );
   }
 }
+
 
 String mensajeRF06(ResultadoUbicacion r) => switch (r.estado) {
       EstadoUbicacion.fueraDelCampus =>
