@@ -24,15 +24,16 @@ final geoService = GeolocalizacionService(
   bloquearUbicacionSimulada: !kDebugMode,
 );
 
-
 /// Se invoca al pulsar "Escanear alimento" (UC06).
 /// La cámara solo se crea si la ubicación fue validada (RF05).
 Future<void> onEscanearPressed(BuildContext context) async {
   final r = await geoService.validarUbicacion();
 
-  // Registro para evidencias (P05, P06, P13). Quitar en producción.
-  debugPrint('GPS -> estado=${r.estado.name} lat=${r.lat} lng=${r.lng} '
-      'precision=${r.precisionM} distBorde=${r.distanciaBordeM}');
+  // Registro para evidencias (P05, P06, P13) solo en modo debug.
+  if (kDebugMode) {
+    debugPrint('GPS -> estado=${r.estado.name} lat=${r.lat} lng=${r.lng} '
+        'precision=${r.precisionM} distBorde=${r.distanciaBordeM}');
+  }
 
   if (!context.mounted) return;
 
@@ -40,6 +41,17 @@ Future<void> onEscanearPressed(BuildContext context) async {
     // RF05 cumplido: recién ahora se accede a la cámara (RF07).
     final camaras = await availableCameras();
     if (!context.mounted) return;
+    if (camaras.isEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const AvisoUbicacionPage(
+            mensaje: 'No se detectó ninguna cámara disponible en el dispositivo.',
+          ),
+        ),
+      );
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -51,16 +63,34 @@ Future<void> onEscanearPressed(BuildContext context) async {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => AvisoUbicacionPage(mensaje: mensajeRF06(r)),
+        builder: (_) => AvisoUbicacionPage(
+          mensaje: mensajeRF06(r),
+          onReintentar: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    onEscanearPressed(context);
+                  });
+                  return const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-
 String mensajeRF06(ResultadoUbicacion r) => switch (r.estado) {
-      EstadoUbicacion.fueraDelCampus =>
-        'El escáner nutricional solo está disponible dentro del campus de la UNA Puno.',
+      EstadoUbicacion.fueraDelCampus => r.distanciaBordeM != null
+          ? 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno '
+              '(distancia aproximada al límite: ${r.distanciaBordeM!.round()} m).'
+          : 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno.',
       EstadoUbicacion.gpsDesactivado =>
         'Activa el GPS de tu dispositivo para usar el escáner.',
       EstadoUbicacion.permisoDenegado =>
