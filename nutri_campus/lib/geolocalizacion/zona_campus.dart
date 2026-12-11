@@ -18,6 +18,17 @@ class ZonaCampus {
 
   const ZonaCampus({required this.vertices, this.margenMetros = 15.0});
 
+  /// Perímetro de la Ciudad Universitaria de la UNA Puno (vértices medidos en
+  /// Google Maps). Se usa si no se puede descargar la zona desde la API.
+  static const unaPuno = ZonaCampus(vertices: [
+    PuntoGeo(-15.828183948756864, -70.01690239357274),
+    PuntoGeo(-15.825370885616998, -70.01143820889554),
+    PuntoGeo(-15.82382353978454, -70.01208191746507),
+    PuntoGeo(-15.822156375426285, -70.01568763167512),
+    PuntoGeo(-15.82145566996163, -70.01940498364026),
+    PuntoGeo(-15.82304975876398, -70.01996250086003),
+  ]);
+
   // Metros por grado de latitud (aprox. esférica; suficiente a escala de campus).
   static const double _metrosPorGrado = 111195.0;
 

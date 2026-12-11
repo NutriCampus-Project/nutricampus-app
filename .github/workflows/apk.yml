@@ -1,0 +1,33 @@
+name: Pruebas y APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nutri_campus
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # La URL de la API se puede fijar con la variable API_URL del repositorio
+      # (Settings > Secrets and variables > Actions > Variables).
+      - run: flutter build apk --release --dart-define=API_URL=${{ vars.API_URL || 'http://10.0.2.2:8000/api' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NutriCampus-apk
+          path: nutri_campus/build/app/outputs/flutter-apk/app-release.apk

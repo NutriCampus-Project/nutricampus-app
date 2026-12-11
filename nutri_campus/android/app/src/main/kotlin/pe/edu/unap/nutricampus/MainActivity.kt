@@ -1,4 +1,4 @@
-package com.example.nutri_campus
+package pe.edu.unap.nutricampus
 
 import io.flutter.embedding.android.FlutterActivity
 

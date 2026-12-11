@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>NutriCampus usa la cámara para fotografiar tu plato y estimar su valor nutricional.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>NutriCampus verifica que estés dentro del campus de la UNA Puno para habilitar el escáner.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NutriCampus permite elegir una foto de tu plato desde la galería.</string>
 </dict>
 </plist>
