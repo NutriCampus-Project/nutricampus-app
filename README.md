@@ -49,7 +49,7 @@ flutter pub get
 flutter run
 ```
 
-Por defecto la app usa `http://10.0.2.2:8000/api` (la PC vista desde el emulador). En un celular real, toca el ícono de engranaje en la pantalla de inicio de sesión y escribe `http://IP-DE-TU-PC:8000/api` (la PC y el celular en la misma Wi-Fi), o compila con la URL fija:
+Por defecto la app usa la API desplegada en AWS: `https://13-185-33-65.sslip.io/api`. Para usar una API local, toca el ícono de engranaje en la pantalla de inicio de sesión y escribe `http://IP-DE-TU-PC:8000/api` (la PC y el celular en la misma Wi-Fi), o compila con la URL fija:
 
 ```bash
 flutter build apk --release --dart-define=API_URL=https://tu-servidor/api

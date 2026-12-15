@@ -26,7 +26,7 @@ jobs:
       - run: flutter test
       # La URL de la API se puede fijar con la variable API_URL del repositorio
       # (Settings > Secrets and variables > Actions > Variables).
-      - run: flutter build apk --release --dart-define=API_URL=${{ vars.API_URL || 'http://10.0.2.2:8000/api' }}
+      - run: flutter build apk --release --dart-define=API_URL=${{ vars.API_URL || 'https://13-185-33-65.sslip.io/api' }}
       - uses: actions/upload-artifact@v4
         with:
           name: NutriCampus-apk

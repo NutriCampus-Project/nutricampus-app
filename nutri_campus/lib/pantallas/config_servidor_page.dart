@@ -57,9 +57,10 @@ class _ConfigServidorPageState extends State<ConfigServidorPage> {
         children: [
           const Text(
               'Dirección de la API de NutriCampus. Ejemplos:\n'
+              '• Servidor en la nube (AWS): https://13-185-33-65.sslip.io/api\n'
               '• Emulador Android: http://10.0.2.2:8000/api\n'
               '• Celular en la misma red Wi-Fi: http://192.168.1.50:8000/api\n'
-              '• Servidor en la nube: https://tu-dominio/api'),
+              '• Otro servidor: https://tu-dominio/api'),
           const SizedBox(height: 16),
           TextField(
             controller: _url,
