@@ -98,7 +98,7 @@ Future<void> onEscanearPressed(BuildContext context) async {
   );
   if (origen == null || !context.mounted) return;
 
-  XFile? foto;
+  final XFile? foto;
   if (origen == ImageSource.camera) {
     if (!context.mounted) return;
     foto = await _capturarConCamara(context);
@@ -112,6 +112,7 @@ Future<void> onEscanearPressed(BuildContext context) async {
   }
   if (foto == null || !context.mounted) return;
 
+  final nombreArchivo = foto.name.isEmpty ? 'plato.jpg' : foto.name;
   final bytes = await foto.readAsBytes();
   if (!context.mounted) return;
   if (bytes.length > maxBytesImagen) {
@@ -124,7 +125,7 @@ Future<void> onEscanearPressed(BuildContext context) async {
     MaterialPageRoute(
       builder: (_) => ReporteNutricionalPage(
         bytes: bytes,
-        nombreArchivo: foto.name.isEmpty ? 'plato.jpg' : foto.name,
+        nombreArchivo: nombreArchivo,
         latitud: r.lat!,
         longitud: r.lng!,
       ),
