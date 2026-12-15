@@ -48,3 +48,15 @@ jobs:
           prerelease: false
           make_latest: true
           files: nutri_campus/build/app/outputs/flutter-apk/app-release.apk
+      # APK de prueba de otras ramas (no reemplaza a apk-ultima).
+      - name: Publicar APK de prueba en Releases
+        if: github.ref != 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-prueba
+          target_commitish: ${{ github.sha }}
+          name: NutriCampus APK de prueba (rama ${{ github.ref_name }})
+          body: APK de prueba compilado desde la rama ${{ github.ref_name }} (commit ${{ github.sha }}). No es la versión oficial; la oficial es apk-ultima.
+          prerelease: true
+          make_latest: false
+          files: nutri_campus/build/app/outputs/flutter-apk/app-release.apk
