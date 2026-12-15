@@ -98,14 +98,18 @@ Future<void> onEscanearPressed(BuildContext context) async {
   );
   if (origen == null || !context.mounted) return;
 
-  final XFile? foto = origen == ImageSource.camera
-      ? await _capturarConCamara(context)
-      : await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 1600,
-          maxHeight: 1600,
-          imageQuality: 85,
-        );
+  XFile? foto;
+  if (origen == ImageSource.camera) {
+    if (!context.mounted) return;
+    foto = await _capturarConCamara(context);
+  } else {
+    foto = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+    );
+  }
   if (foto == null || !context.mounted) return;
 
   final bytes = await foto.readAsBytes();
