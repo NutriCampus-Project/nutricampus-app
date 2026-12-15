@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,11 +14,10 @@ String saludoSegunHora([DateTime? hora]) {
 }
 
 /// Preferencias del usuario guardadas en el dispositivo: tema, meta diaria
-/// de calorías, foto de perfil y vasos de agua del día.
+/// de calorías y vasos de agua del día.
 class ConfigProvider extends ChangeNotifier {
   static const _claveTema = 'pref_tema';
   static const _claveMeta = 'pref_meta_kcal';
-  static const _claveFoto = 'pref_foto_';
   static const _claveAgua = 'pref_agua';
 
   static const metaMinima = 1200;
@@ -30,7 +26,6 @@ class ConfigProvider extends ChangeNotifier {
 
   ThemeMode _modoTema = ThemeMode.system;
   int _metaCalorias = 2000;
-  final Map<String, Uint8List?> _fotos = {};
   int _vasosAgua = 0;
   String _fechaAgua = '';
 
@@ -75,36 +70,6 @@ class ConfigProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_claveMeta, _metaCalorias);
-  }
-
-  // ---------------- Foto de perfil (por correo) ----------------
-
-  /// Foto guardada para el usuario, o null si no tiene.
-  Uint8List? foto(String correo) {
-    if (!_fotos.containsKey(correo)) {
-      _fotos[correo] = null;
-      _leerFoto(correo);
-    }
-    return _fotos[correo];
-  }
-
-  Future<void> _leerFoto(String correo) async {
-    final prefs = await SharedPreferences.getInstance();
-    final b64 = prefs.getString('$_claveFoto$correo');
-    if (b64 == null) return;
-    _fotos[correo] = base64Decode(b64);
-    notifyListeners();
-  }
-
-  Future<void> guardarFoto(String correo, Uint8List? bytes) async {
-    _fotos[correo] = bytes;
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    if (bytes == null) {
-      await prefs.remove('$_claveFoto$correo');
-    } else {
-      await prefs.setString('$_claveFoto$correo', base64Encode(bytes));
-    }
   }
 
   // ---------------- Agua ----------------

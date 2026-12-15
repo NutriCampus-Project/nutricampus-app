@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../models/usuario.dart';
-import '../providers/config_provider.dart';
 
-/// Avatar del usuario: su foto de perfil o, si no tiene, sus iniciales sobre
-/// un gradiente de color propio (calculado a partir del correo).
+/// Avatar del usuario: la inicial de su nombre sobre un gradiente de color
+/// propio (calculado a partir del correo).
 class AvatarUsuario extends StatelessWidget {
   final Usuario usuario;
   final double tamano;
@@ -27,22 +25,14 @@ class AvatarUsuario extends StatelessWidget {
     [Color(0xFF14B8A6), Color(0xFF0284C7)],
   ];
 
-  /// Iniciales del nombre; si faltan, se toman del correo (ana.quispe@ → AQ).
-  static String iniciales(Usuario u) {
-    final ini = u.iniciales.trim();
-    if (ini.isNotEmpty) return ini;
-    final local = u.correo.split('@').first;
-    final partes = local
-        .split(RegExp(r'[._\-0-9]+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (partes.isEmpty) return '?';
-    return partes.take(2).map((p) => p[0].toUpperCase()).join();
+  /// Primera letra del nombre; si falta, la del correo.
+  static String inicial(Usuario u) {
+    final base = u.nombres.trim().isNotEmpty ? u.nombres.trim() : u.correo;
+    return base.isEmpty ? '?' : base[0].toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
-    final foto = context.watch<ConfigProvider>().foto(usuario.correo);
     final semilla = usuario.correo.codeUnits.fold<int>(0, (a, b) => a + b);
     final colores = _paletas[semilla % _paletas.length];
     return Container(
@@ -65,22 +55,16 @@ class AvatarUsuario extends StatelessWidget {
             offset: Offset(0, tamano * 0.08),
           ),
         ],
-        image: foto == null
-            ? null
-            : DecorationImage(image: MemoryImage(foto), fit: BoxFit.cover),
       ),
       alignment: Alignment.center,
-      child: foto != null
-          ? null
-          : Text(
-              iniciales(usuario),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: tamano * 0.36,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-              ),
-            ),
+      child: Text(
+        inicial(usuario),
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: tamano * 0.44,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }

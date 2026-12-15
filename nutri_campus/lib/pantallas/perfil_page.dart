@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -15,81 +14,6 @@ import 'info_legal_page.dart';
 /// Perfil del usuario, accesos rápidos y cierre de sesión.
 class PerfilPage extends StatelessWidget {
   const PerfilPage({super.key});
-
-  /// Elegir, tomar o quitar la foto de perfil (se guarda en el celular).
-  Future<void> _cambiarFoto(BuildContext context, String correo) async {
-    final config = context.read<ConfigProvider>();
-    final tieneFoto = config.foto(correo) != null;
-    final opcion = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Foto de perfil',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                leading: const Icon(
-                  Icons.photo_library_rounded,
-                  color: NcColores.verde,
-                ),
-                title: const Text('Elegir de la galería'),
-                onTap: () => Navigator.pop(ctx, 'galeria'),
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.photo_camera_rounded,
-                  color: NcColores.verde,
-                ),
-                title: const Text('Tomar una foto'),
-                onTap: () => Navigator.pop(ctx, 'camara'),
-              ),
-              if (tieneFoto)
-                ListTile(
-                  leading: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: NcColores.error,
-                  ),
-                  title: const Text(
-                    'Quitar foto',
-                    style: TextStyle(color: NcColores.error),
-                  ),
-                  onTap: () => Navigator.pop(ctx, 'quitar'),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (opcion == null) return;
-    if (opcion == 'quitar') {
-      await config.guardarFoto(correo, null);
-      return;
-    }
-    try {
-      final foto = await ImagePicker().pickImage(
-        source: opcion == 'camara' ? ImageSource.camera : ImageSource.gallery,
-        preferredCameraDevice: CameraDevice.front,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 80,
-      );
-      if (foto == null) return;
-      await config.guardarFoto(correo, await foto.readAsBytes());
-      if (context.mounted) {
-        mostrarMensaje(context, 'Foto de perfil actualizada.');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        mostrarMensaje(context, 'No se pudo cargar la foto.', error: true);
-      }
-    }
-  }
 
   Future<void> _cerrarSesion(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -146,32 +70,7 @@ class PerfilPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 64),
                   child: Column(
                     children: [
-                      Presionable(
-                            onTap: () => _cambiarFoto(context, u.correo),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                AvatarUsuario(usuario: u, tamano: 104),
-                                Positioned(
-                                  right: -2,
-                                  bottom: 2,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(7),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      boxShadow: NcSombras.marca,
-                                    ),
-                                    child: const Icon(
-                                      Icons.photo_camera_rounded,
-                                      size: 18,
-                                      color: NcColores.verde,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
+                      AvatarUsuario(usuario: u, tamano: 104)
                           .animate()
                           .scale(
                             begin: const Offset(0.6, 0.6),
