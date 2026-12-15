@@ -88,7 +88,7 @@ class _RegistroPageState extends State<RegistroPage> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Correo institucional',
-                  hintText: 'usuario@unap.edu.pe',
+                  hintText: 'usuario@est.unap.edu.pe',
                   prefixIcon: Icon(Icons.email_outlined),
                 ),
                 validator: (v) {
@@ -96,8 +96,11 @@ class _RegistroPageState extends State<RegistroPage> {
                   if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
                     return 'Ingresa un correo válido.';
                   }
-                  if (!t.endsWith('@unap.edu.pe')) {
-                    return 'Debe ser un correo institucional @unap.edu.pe.';
+                  // Acepta @unap.edu.pe y sus subdominios (@est.unap.edu.pe).
+                  final dominio = t.substring(t.lastIndexOf('@') + 1);
+                  if (dominio != 'unap.edu.pe' &&
+                      !dominio.endsWith('.unap.edu.pe')) {
+                    return 'Usa tu correo institucional (usuario@est.unap.edu.pe).';
                   }
                   return null;
                 },

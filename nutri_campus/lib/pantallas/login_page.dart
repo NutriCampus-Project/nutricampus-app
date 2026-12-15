@@ -96,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Correo institucional',
-                        hintText: 'usuario@unap.edu.pe',
+                        hintText: 'usuario@est.unap.edu.pe',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (v) => (v == null || !v.contains('@'))

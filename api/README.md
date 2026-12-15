@@ -60,7 +60,7 @@ Todas las rutas, salvo registro, login y estado, requieren la cabecera `Authoriz
 | Método | Ruta | Descripción | Requisito |
 |---|---|---|---|
 | GET | `/api/estado` | Estado del servicio y proveedor de IA activo | — |
-| POST | `/api/register` | Registro (nombres, apellidos, correo @unap.edu.pe, rol, password) | RF01 |
+| POST | `/api/register` | Registro (nombres, apellidos, correo @est.unap.edu.pe o @unap.edu.pe, rol, password) | RF01 |
 | POST | `/api/login` | Inicio de sesión, devuelve token y rol | RF02 |
 | GET / POST | `/api/me`, `/api/logout` | Usuario actual / cerrar sesión | RF02 |
 | GET | `/api/menus?fecha=AAAA-MM-DD` | Menú del día (por defecto hoy) | RF04 |

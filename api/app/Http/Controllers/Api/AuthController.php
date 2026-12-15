@@ -19,19 +19,24 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
-        $dominio = config('nutricampus.dominio_correo');
+        $dominio = mb_strtolower(trim((string) config('nutricampus.dominio_correo')));
 
         $datos = $request->validate([
             'nombres' => ['required', 'string', 'max:80'],
             'apellidos' => ['required', 'string', 'max:80'],
             'correo' => array_filter([
                 'required', 'email', 'max:120',
-                $dominio ? 'ends_with:@'.$dominio : null,
+                // Acepta el dominio y sus subdominios: unap.edu.pe cubre @est.unap.edu.pe.
+                $dominio ? function (string $atributo, mixed $valor, \Closure $falla) use ($dominio) {
+                    $dominioCorreo = mb_strtolower(substr(strrchr((string) $valor, '@') ?: '', 1));
+                    if ($dominioCorreo !== $dominio && ! str_ends_with($dominioCorreo, '.'.$dominio)) {
+                        $falla('Debe ingresar su correo institucional (por ejemplo, usuario@est.unap.edu.pe).');
+                    }
+                } : null,
             ]),
             'rol' => ['required', Rule::in([Rol::ESTUDIANTE, Rol::DOCENTE, Rol::ADMINISTRATIVO, Rol::ENCARGADO])],
             'password' => ['required', 'string', 'min:8', 'max:72'],
         ], [
-            'correo.ends_with' => 'Debe ingresar un correo institucional @'.$dominio.'.',
             'password.min' => 'La contraseña debe tener mínimo 8 caracteres.',
             'rol.in' => 'Rol no válido en el sistema.',
         ]);

@@ -10,7 +10,7 @@ class AutenticacionTest extends NutriCampusTestCase
     private array $datos = [
         'nombres' => 'David',
         'apellidos' => 'Huamantuma Aviles',
-        'correo' => 'dhuamantuma@unap.edu.pe',
+        'correo' => 'dhuamantuma@est.unap.edu.pe',
         'rol' => 'Estudiante',
         'password' => 'ClaveSegura2026',
     ];
@@ -33,6 +33,11 @@ class AutenticacionTest extends NutriCampusTestCase
     {
         $this->postJson('/api/register', array_merge($this->datos, ['correo' => 'david@gmail.com']))
             ->assertStatus(422)->assertJsonValidationErrors('correo');
+        $this->postJson('/api/register', array_merge($this->datos, ['correo' => 'david@falsounap.edu.pe']))
+            ->assertStatus(422)->assertJsonValidationErrors('correo');
+        // Dominio principal también aceptado (personal y docentes)
+        $this->postJson('/api/register', array_merge($this->datos, ['correo' => 'docente@unap.edu.pe']))
+            ->assertCreated();
         $this->postJson('/api/register', array_merge($this->datos, ['password' => '123']))
             ->assertStatus(422)->assertJsonValidationErrors('password');
         $this->postJson('/api/register', array_merge($this->datos, ['rol' => 'Rector']))
