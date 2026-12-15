@@ -82,6 +82,11 @@ class _HistorialPageState extends State<HistorialPage> {
       );
     } else {
       var orden = 0;
+      hijos.add(const TituloSeccion('Últimos 7 días').entrada(orden++));
+      hijos.add(
+        _GraficoSemana(historial: ep.historial, meta: meta).entrada(orden++),
+      );
+      hijos.add(const SizedBox(height: 22));
       for (final (titulo, items) in _agrupar(ep.historial)) {
         hijos.add(TituloSeccion(titulo).entrada(orden++));
         for (final a in items) {
@@ -333,21 +338,30 @@ class _ItemHistorial extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 13,
-                        color: nc.tintaSuave,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 13,
+                            color: nc.tintaSuave,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            hora,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                      Text(hora, style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(width: 10),
                       _Pastilla(
                         'P ${analisis.proteinas.toStringAsFixed(0)} g',
                         NcColores.proteinas,
                       ),
-                      const SizedBox(width: 6),
                       _Pastilla(
                         'C ${analisis.carbohidratos.toStringAsFixed(0)} g',
                         NcColores.carbohidratos,
@@ -551,6 +565,152 @@ class DetalleAnalisisPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 20, 18, 32),
             sliver: SliverToBoxAdapter(
               child: ReporteDetalle(analisis: analisis),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barras con las calorías registradas en los últimos 7 días.
+class _GraficoSemana extends StatelessWidget {
+  final List<AnalisisNutricional> historial;
+  final int meta;
+  const _GraficoSemana({required this.historial, required this.meta});
+
+  @override
+  Widget build(BuildContext context) {
+    final nc = context.nc;
+    final hoy = DateTime.now();
+    final base = DateTime(hoy.year, hoy.month, hoy.day);
+    final dias = List.generate(7, (i) => base.subtract(Duration(days: 6 - i)));
+    final totales = {for (final d in dias) d: 0.0};
+    for (final a in historial) {
+      final d = DateTime(a.fecha.year, a.fecha.month, a.fecha.day);
+      if (totales.containsKey(d)) totales[d] = totales[d]! + a.calorias;
+    }
+    final maximo = [
+      meta.toDouble(),
+      ...totales.values,
+    ].reduce((a, b) => a > b ? a : b);
+    final conDatos = totales.values.where((v) => v > 0).toList();
+    final promedio = conDatos.isEmpty
+        ? 0.0
+        : conDatos.reduce((a, b) => a + b) / conDatos.length;
+    const altoBarras = 120.0;
+
+    return NcTarjeta(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Promedio diario',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        ContadorAnimado(
+                          valor: promedio,
+                          estilo: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'kcal',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  Container(width: 14, height: 2, color: NcColores.calorias),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Meta $meta',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: altoBarras + 22,
+            child: Stack(
+              children: [
+                // Línea de la meta
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: altoBarras * (1 - meta / maximo),
+                  child: Container(
+                    height: 1.5,
+                    color: NcColores.calorias.withValues(alpha: 0.6),
+                  ),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final d in dias)
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: totales[d]! / maximo),
+                              duration: const Duration(milliseconds: 900),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, v, _) => Container(
+                                width: 22,
+                                height: (altoBarras * v).clamp(4.0, altoBarras),
+                                decoration: BoxDecoration(
+                                  gradient: totales[d]! > 0
+                                      ? (d == base
+                                            ? NcColores.gradienteCalorias
+                                            : NcColores.gradienteMarca)
+                                      : null,
+                                  color: totales[d]! > 0 ? null : nc.relleno,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              d == base
+                                  ? 'Hoy'
+                                  : DateFormat(
+                                      'EEE',
+                                      'es',
+                                    ).format(d).replaceAll('.', ''),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: d == base
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: d == base ? nc.tinta : nc.tintaSuave,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],

@@ -88,6 +88,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Menú del día'), findsOneWidget);
+    // El menú está debajo del consejo y del contador de agua.
+    await tester.scrollUntilVisible(
+      find.text('Trucha frita'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Trucha frita'), findsOneWidget);
     // RNF05: el escáner está a un toque desde la pantalla principal.

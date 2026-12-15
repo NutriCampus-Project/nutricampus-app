@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/config_provider.dart';
 import '../widgets/comunes.dart';
+import 'calculadora_meta_page.dart';
 import 'info_legal_page.dart';
 
 /// Preferencias de la aplicación: apariencia, meta nutricional e información.
@@ -123,6 +124,20 @@ class ConfiguracionPage extends StatelessWidget {
                   'Se usa para mostrar tu progreso diario en el historial. '
                   'Un adulto joven necesita en promedio entre 2000 y 2500 kcal.',
                   style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CalculadoraMetaPage(),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.calculate_rounded),
+                  label: const Text('Calcular mi meta (IMC)'),
                 ),
               ],
             ),

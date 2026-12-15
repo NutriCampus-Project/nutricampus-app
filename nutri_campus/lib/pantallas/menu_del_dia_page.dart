@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,8 +8,11 @@ import 'package:provider/provider.dart';
 
 import '../escaner/escaner_gate.dart';
 import '../models/menu.dart';
+import '../models/usuario.dart';
 import '../providers/auth_provider.dart';
+import '../providers/config_provider.dart';
 import '../providers/menu_provider.dart';
+import '../widgets/avatar_usuario.dart';
 import '../widgets/comunes.dart';
 import 'configuracion_page.dart';
 import 'gestion_menu_page.dart';
@@ -28,6 +33,20 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => context.read<MenuProvider>().cargar(),
     );
+    _reloj = Timer.periodic(const Duration(minutes: 1), (_) {
+      final nuevo = saludoSegunHora();
+      if (nuevo != _saludo && mounted) setState(() => _saludo = nuevo);
+    });
+  }
+
+  // Actualiza el saludo cuando cambia la franja horaria (días/tardes/noches).
+  late final Timer _reloj;
+  String _saludo = saludoSegunHora();
+
+  @override
+  void dispose() {
+    _reloj.cancel();
+    super.dispose();
   }
 
   Future<void> _elegirFecha(MenuProvider mp) async {
@@ -39,13 +58,6 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
       lastDate: hoy.add(const Duration(days: 60)),
     );
     if (f != null) mp.cargar(f);
-  }
-
-  String _saludo() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Buenos días';
-    if (h < 19) return 'Buenas tardes';
-    return 'Buenas noches';
   }
 
   @override
@@ -78,9 +90,9 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
             slivers: [
               SliverToBoxAdapter(
                 child: _Encabezado(
-                  saludo: _saludo(),
+                  saludo: _saludo,
                   nombre: usuario?.nombres ?? '',
-                  iniciales: usuario?.iniciales ?? '',
+                  usuario: usuario,
                   esEncargado: usuario?.esEncargado ?? false,
                   fecha: mp.fecha,
                   onFecha: (d) => mp.cargar(d),
@@ -98,6 +110,8 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
                 sliver: SliverList.list(
                   children: [
                     const _ConsejoDelDia().entrada(0),
+                    const SizedBox(height: 14),
+                    const _TarjetaAgua().entrada(1),
                     const SizedBox(height: 22),
                     TituloSeccion(
                       _tituloFecha(mp.fecha),
@@ -202,7 +216,7 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
 class _Encabezado extends StatelessWidget {
   final String saludo;
   final String nombre;
-  final String iniciales;
+  final Usuario? usuario;
   final bool esEncargado;
   final DateTime fecha;
   final ValueChanged<DateTime> onFecha;
@@ -212,7 +226,7 @@ class _Encabezado extends StatelessWidget {
   const _Encabezado({
     required this.saludo,
     required this.nombre,
-    required this.iniciales,
+    required this.usuario,
     required this.esEncargado,
     required this.fecha,
     required this.onFecha,
@@ -234,27 +248,8 @@ class _Encabezado extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.18),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Text(
-                      iniciales,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
+                  if (usuario != null)
+                    AvatarUsuario(usuario: usuario!, tamano: 48),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -873,6 +868,136 @@ class _FilaPlato extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Registro rápido de vasos de agua del día (se guarda en el celular).
+class _TarjetaAgua extends StatelessWidget {
+  const _TarjetaAgua();
+
+  static const _azul = Color(0xFF0EA5E9);
+
+  @override
+  Widget build(BuildContext context) {
+    final config = context.watch<ConfigProvider>();
+    final vasos = config.vasosAgua;
+    const meta = ConfigProvider.metaAgua;
+    final nc = context.nc;
+    final completo = vasos >= meta;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+      decoration: BoxDecoration(
+        color: nc.superficie,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: NcSombras.suaveDe(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.water_drop_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Agua de hoy',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: Text(
+                        completo
+                            ? '¡Meta cumplida! 💧'
+                            : '$vasos de $meta vasos',
+                        key: ValueKey(vasos),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: completo ? _azul : nc.tintaSuave,
+                          fontWeight: completo
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quitar un vaso',
+                onPressed: vasos == 0
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        config.cambiarAgua(vasos - 1);
+                      },
+                icon: const Icon(Icons.remove_circle_outline_rounded),
+                color: nc.tintaSuave,
+              ),
+              IconButton.filled(
+                tooltip: 'Agregar un vaso',
+                style: IconButton.styleFrom(backgroundColor: _azul),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  config.cambiarAgua(vasos + 1);
+                },
+                icon: const Icon(Icons.add_rounded, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < meta; i++)
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      config.cambiarAgua(i + 1 == vasos ? i : i + 1);
+                    },
+                    child: AnimatedContainer(
+                      duration: Duration(milliseconds: 250 + i * 30),
+                      curve: Curves.easeOutBack,
+                      height: 30,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: i < vasos ? _azul : nc.relleno,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                          bottom: Radius.circular(10),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.water_drop_rounded,
+                        size: 14,
+                        color: i < vasos
+                            ? Colors.white
+                            : nc.tintaSuave.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
