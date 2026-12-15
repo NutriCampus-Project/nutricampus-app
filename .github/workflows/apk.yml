@@ -19,6 +19,9 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          # Misma versión con la que se creó el proyecto (ver nutri_campus/.metadata).
+          # Las versiones 3.47+ exigen Gradle 9.3.
+          flutter-version: '3.41.6'
           channel: stable
           cache: true
       - run: flutter pub get
