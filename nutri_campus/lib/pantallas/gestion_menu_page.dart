@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -36,10 +37,10 @@ class _PlatoForm {
   }
 
   Plato aPlato() => Plato(
-        nombre: nombre.text.trim(),
-        ingredientes: ingredientes.text.trim(),
-        descripcion: descripcion.text.trim(),
-      );
+    nombre: nombre.text.trim(),
+    ingredientes: ingredientes.text.trim(),
+    descripcion: descripcion.text.trim(),
+  );
 }
 
 class _GestionMenuPageState extends State<GestionMenuPage> {
@@ -74,8 +75,10 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
     final api = context.read<ApiClient>();
     MenuDiario? encontrado;
     try {
-      final r =
-          await api.get('/menus', query: {'fecha': MenuProvider.formato(_fecha)});
+      final r = await api.get(
+        '/menus',
+        query: {'fecha': MenuProvider.formato(_fecha)},
+      );
       for (final m in (r['menus'] as List? ?? [])) {
         final menu = MenuDiario.fromJson(m as Map<String, dynamic>);
         if (menu.turno == _turno) encontrado = menu;
@@ -101,11 +104,11 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
     if (!_form.currentState!.validate()) return;
     setState(() => _guardando = true);
     final error = await context.read<MenuProvider>().guardar(
-          fecha: _fecha,
-          turno: _turno,
-          platos: _platos.map((p) => p.aPlato()).toList(),
-          observacion: _observacion.text.trim(),
-        );
+      fecha: _fecha,
+      turno: _turno,
+      platos: _platos.map((p) => p.aPlato()).toList(),
+      observacion: _observacion.text.trim(),
+    );
     if (!mounted) return;
     setState(() => _guardando = false);
     if (error == null) {
@@ -123,14 +126,18 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar menú'),
-        content: Text('¿Eliminar el ${menu.turno.toLowerCase()} del ${menu.fecha}?'),
+        content: Text(
+          '¿Eliminar el ${menu.turno.toLowerCase()} del ${menu.fecha}?',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
         ],
       ),
     );
@@ -149,27 +156,30 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
   Widget build(BuildContext context) {
     final fechaTxt = DateFormat('EEE d MMM yyyy', 'es').format(_fecha);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gestionar menú'),
-        actions: [
+      appBar: barraSecundaria(
+        context,
+        'Gestionar menú',
+        acciones: [
           if (_existente != null)
             IconButton(
               tooltip: 'Eliminar',
-              icon: const Icon(Icons.delete_outline),
+              color: NcColores.error,
+              icon: const Icon(Icons.delete_outline_rounded),
               onPressed: _eliminar,
             ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.event),
+                    icon: const Icon(Icons.event_rounded),
                     label: Text(fechaTxt),
                     onPressed: () async {
                       final hoy = DateTime.now();
@@ -200,13 +210,51 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
               },
             ),
             const SizedBox(height: 12),
-            if (_cargando) const LinearProgressIndicator(),
-            Text(
-              _existente == null
-                  ? 'Nuevo menú'
-                  : 'Editando el menú publicado (se reemplazará al guardar)',
-              style: Theme.of(context).textTheme.labelLarge,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _cargando
+                  ? const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(4)),
+                      child: LinearProgressIndicator(minHeight: 3),
+                    )
+                  : const SizedBox(height: 3),
             ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: _existente == null
+                    ? context.nc.verdeSuave
+                    : NcColores.aviso.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _existente == null
+                        ? Icons.add_circle_outline_rounded
+                        : Icons.edit_rounded,
+                    size: 18,
+                    color: _existente == null
+                        ? NcColores.verde
+                        : const Color(0xFFD97706),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _existente == null
+                          ? 'Nuevo menú'
+                          : 'Editando el menú publicado (se reemplazará al guardar)',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             const SizedBox(height: 8),
             TextFormField(
               controller: _observacion,
@@ -216,27 +264,26 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
                 hintText: 'Ej.: Se atiende de 12:00 a 14:30',
               ),
             ),
-            ..._platos.asMap().entries.map((e) => _tarjetaPlato(e.key, e.value)),
+            const SizedBox(height: 4),
+            ..._platos.asMap().entries.map(
+              (e) => _tarjetaPlato(e.key, e.value)
+                  .animate(key: ObjectKey(e.value))
+                  .fadeIn(duration: 300.ms)
+                  .slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic),
+            ),
             TextButton.icon(
               onPressed: _platos.length >= 10
                   ? null
                   : () => setState(() => _platos.add(_PlatoForm())),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_circle_rounded),
               label: const Text('Agregar plato'),
             ),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _guardando || _cargando ? null : _guardar,
-              style:
-                  FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              icon: _guardando
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.publish),
-              label: Text(_existente == null ? 'Publicar menú' : 'Actualizar menú'),
+            BotonGradiente(
+              texto: _existente == null ? 'Publicar menú' : 'Actualizar menú',
+              icono: Icons.publish_rounded,
+              cargando: _guardando,
+              onPressed: _cargando ? null : _guardar,
             ),
           ],
         ),
@@ -244,61 +291,87 @@ class _GestionMenuPageState extends State<GestionMenuPage> {
     );
   }
 
-  Widget _tarjetaPlato(int i, _PlatoForm p) => Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 6, 14),
-          child: Column(
+  Widget _tarjetaPlato(int i, _PlatoForm p) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: NcTarjeta(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 14),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Text('Plato ${i + 1}',
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const Spacer(),
-                  if (_platos.length > 1)
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => setState(() {
-                        _platos.removeAt(i).dispose();
-                      }),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: p.nombre,
-                      maxLength: 100,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration:
-                          const InputDecoration(labelText: 'Nombre del plato'),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Ingresa el nombre del plato.'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: p.ingredientes,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                          labelText: 'Ingredientes principales',
-                          hintText: 'Quinua, papa, carne de res…'),
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Ingresa los ingredientes.'
-                          : null,
-                    ),
-                    TextFormField(
-                      controller: p.descripcion,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                          labelText: 'Descripción (opcional)'),
-                    ),
-                  ],
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  gradient: NcColores.gradienteMarca,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '${i + 1}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
+              const SizedBox(width: 10),
+              Text(
+                'Plato ${i + 1}',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              if (_platos.length > 1)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(() {
+                    _platos.removeAt(i).dispose();
+                  }),
+                ),
             ],
           ),
-        ),
-      );
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: p.nombre,
+                  maxLength: 100,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del plato',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa el nombre del plato.'
+                      : null,
+                ),
+                const SizedBox(height: 4),
+                TextFormField(
+                  controller: p.ingredientes,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Ingredientes principales',
+                    hintText: 'Quinua, papa, carne de res…',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa los ingredientes.'
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: p.descripcion,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción (opcional)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

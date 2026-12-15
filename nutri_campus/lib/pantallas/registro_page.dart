@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/usuario.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/comunes.dart';
+import 'info_legal_page.dart';
 
 /// Registro de usuarios (RF01).
 class RegistroPage extends StatefulWidget {
@@ -22,6 +24,12 @@ class _RegistroPageState extends State<RegistroPage> {
   final _confirmar = TextEditingController();
   String _rol = 'Estudiante';
   bool _ocultar = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _password.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -44,52 +52,100 @@ class _RegistroPageState extends State<RegistroPage> {
     );
     if (!mounted) return;
     if (ok) {
+      HapticFeedback.heavyImpact();
       mostrarMensaje(context, 'Cuenta creada. ¡Bienvenido(a) a NutriCampus!');
       Navigator.of(context).popUntil((r) => r.isFirst);
     } else {
-      mostrarMensaje(context, auth.error ?? 'No se pudo registrar.',
-          error: true);
+      mostrarMensaje(
+        context,
+        auth.error ?? 'No se pudo registrar.',
+        error: true,
+      );
     }
   }
 
   String? _requerido(String? v) =>
       (v == null || v.trim().isEmpty) ? 'Campo obligatorio.' : null;
 
+  /// 0 a 4 según la fortaleza de la contraseña.
+  int get _fortaleza {
+    final p = _password.text;
+    if (p.isEmpty) return 0;
+    var n = 0;
+    if (p.length >= 8) n++;
+    if (p.length >= 12) n++;
+    if (RegExp(r'[A-Z]').hasMatch(p) && RegExp(r'[a-z]').hasMatch(p)) n++;
+    if (RegExp(r'[0-9]').hasMatch(p) || RegExp(r'[^A-Za-z0-9]').hasMatch(p)) {
+      n++;
+    }
+    return n.clamp(1, 4);
+  }
+
+  static const _iconosRol = {
+    'Estudiante': Icons.school_rounded,
+    'Docente': Icons.co_present_rounded,
+    'Administrativo': Icons.badge_rounded,
+    'Encargado': Icons.storefront_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final ocupado = context.watch<AuthProvider>().ocupado;
+    final nc = context.nc;
+    var i = 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Crear cuenta')),
+      appBar: barraSecundaria(context, ''),
       body: SafeArea(
         child: Form(
           key: _form,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
             children: [
-              TextFormField(
-                controller: _nombres,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                    labelText: 'Nombres', prefixIcon: Icon(Icons.person)),
-                validator: _requerido,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _apellidos,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                    labelText: 'Apellidos',
-                    prefixIcon: Icon(Icons.person_outline)),
-                validator: _requerido,
-              ),
-              const SizedBox(height: 12),
+              Text(
+                'Crear cuenta',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ).entrada(i++),
+              const SizedBox(height: 4),
+              Text(
+                'Únete a NutriCampus con tu correo institucional de la UNA Puno.',
+                style: TextStyle(color: nc.tintaSuave, height: 1.4),
+              ).entrada(i++),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _nombres,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombres',
+                        prefixIcon: Icon(Icons.person_rounded),
+                      ),
+                      validator: _requerido,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _apellidos,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'Apellidos'),
+                      validator: _requerido,
+                    ),
+                  ),
+                ],
+              ).entrada(i++),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _correo,
                 keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Correo institucional',
                   hintText: 'usuario@est.unap.edu.pe',
-                  prefixIcon: Icon(Icons.email_outlined),
+                  prefixIcon: Icon(Icons.alternate_email_rounded),
                 ),
                 validator: (v) {
                   final t = (v ?? '').trim().toLowerCase();
@@ -104,67 +160,163 @@ class _RegistroPageState extends State<RegistroPage> {
                   }
                   return null;
                 },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _rol,
-                decoration: const InputDecoration(
-                    labelText: 'Rol en la universidad',
-                    prefixIcon: Icon(Icons.badge_outlined)),
-                items: Usuario.roles
-                    .map((r) => DropdownMenuItem(
-                        value: r,
-                        child: Text(r == 'Encargado'
-                            ? 'Encargado del comedor'
-                            : r)))
-                    .toList(),
-                onChanged: (v) => setState(() => _rol = v ?? _rol),
-              ),
-              const SizedBox(height: 12),
+              ).entrada(i++),
+              const SizedBox(height: 20),
+              Text(
+                'Rol en la universidad',
+                style: TextStyle(fontWeight: FontWeight.w600, color: nc.tinta),
+              ).entrada(i++),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in Usuario.roles)
+                    ChoiceChip(
+                      avatar: Icon(
+                        _iconosRol[r],
+                        size: 18,
+                        color: _rol == r ? Colors.white : NcColores.verde,
+                      ),
+                      label: Text(
+                        r == 'Encargado' ? 'Encargado del comedor' : r,
+                      ),
+                      selected: _rol == r,
+                      showCheckmark: false,
+                      selectedColor: NcColores.verde,
+                      labelStyle: TextStyle(
+                        color: _rol == r ? Colors.white : nc.tinta,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _rol = r);
+                      },
+                    ),
+                ],
+              ).entrada(i++),
+              const SizedBox(height: 20),
               TextFormField(
                 controller: _password,
                 obscureText: _ocultar,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: 'Contraseña (mínimo 8 caracteres)',
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     icon: Icon(
-                        _ocultar ? Icons.visibility : Icons.visibility_off),
+                      _ocultar
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                    ),
                     onPressed: () => setState(() => _ocultar = !_ocultar),
                   ),
                 ),
                 validator: (v) => (v ?? '').length < 8
                     ? 'La contraseña debe tener mínimo 8 caracteres.'
                     : null,
-              ),
-              const SizedBox(height: 12),
+              ).entrada(i++),
+              _MedidorFortaleza(nivel: _fortaleza),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _confirmar,
                 obscureText: _ocultar,
+                onFieldSubmitted: (_) => _registrar(),
                 decoration: const InputDecoration(
-                    labelText: 'Confirmar contraseña',
-                    prefixIcon: Icon(Icons.lock_reset)),
+                  labelText: 'Confirmar contraseña',
+                  prefixIcon: Icon(Icons.lock_reset_rounded),
+                ),
                 validator: (v) => v != _password.text
                     ? 'Las contraseñas no coinciden.'
                     : null,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: ocupado ? null : _registrar,
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50)),
-                child: ocupado
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.white))
-                    : const Text('Registrarme'),
+              ).entrada(i++),
+              const SizedBox(height: 28),
+              BotonGradiente(
+                texto: 'Registrarme',
+                icono: Icons.how_to_reg_rounded,
+                cargando: ocupado,
+                onPressed: _registrar,
+              ).entrada(i++),
+              const SizedBox(height: 14),
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const InfoLegalPage(info: InfoLegal.privacidad),
+                    ),
+                  ),
+                  child: Text(
+                    'Al registrarte aceptas nuestra Política de privacidad',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: nc.tintaSuave,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _MedidorFortaleza extends StatelessWidget {
+  final int nivel;
+  const _MedidorFortaleza({required this.nivel});
+
+  @override
+  Widget build(BuildContext context) {
+    const colores = [
+      NcColores.error,
+      Color(0xFFF97316),
+      Color(0xFFEAB308),
+      NcColores.verde,
+    ];
+    const textos = ['Débil', 'Regular', 'Buena', 'Excelente'];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 250),
+      child: nivel == 0
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 10, left: 4, right: 4),
+              child: Row(
+                children: [
+                  for (var i = 0; i < 4; i++)
+                    Expanded(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        height: 5,
+                        margin: const EdgeInsets.only(right: 5),
+                        decoration: BoxDecoration(
+                          color: i < nivel
+                              ? colores[nivel - 1]
+                              : context.nc.relleno,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    width: 64,
+                    child: Text(
+                      textos[nivel - 1],
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colores[nivel - 1],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

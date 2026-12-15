@@ -1,91 +1,376 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
-import '../core/api_client.dart';
 import '../providers/auth_provider.dart';
+import '../providers/config_provider.dart';
 import '../providers/escaner_provider.dart';
 import '../widgets/comunes.dart';
-import 'config_servidor_page.dart';
+import 'configuracion_page.dart';
+import 'info_legal_page.dart';
 
-/// Perfil del usuario y cierre de sesión.
+/// Perfil del usuario, accesos rápidos y cierre de sesión.
 class PerfilPage extends StatelessWidget {
   const PerfilPage({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final u = auth.usuario;
-    final api = context.read<ApiClient>();
-    if (u == null) return const SizedBox.shrink();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mi perfil')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SizedBox(height: 8),
-          Center(
-            child: CircleAvatar(
-              radius: 44,
-              backgroundColor: NcColores.verde,
-              child: Text(u.iniciales,
-                  style: const TextStyle(fontSize: 30, color: Colors.white)),
-            ),
+  Future<void> _cerrarSesion(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.logout_rounded, color: NcColores.error),
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Tendrás que volver a ingresar con tu correo institucional.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
           ),
-          const SizedBox(height: 12),
-          Text(u.nombreCompleto,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge),
-          Text(u.correo, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Center(
-            child: Chip(
-              avatar: const Icon(Icons.badge, size: 18),
-              label: Text(u.esEncargado ? 'Encargado del comedor' : u.rol),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: NcColores.error,
+              minimumSize: const Size(100, 44),
             ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.dns_outlined),
-                  title: const Text('Servidor'),
-                  subtitle: Text(api.baseUrl),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ConfigServidorPage()),
-                  ),
-                ),
-                const ListTile(
-                  leading: Icon(Icons.location_on_outlined),
-                  title: Text('Escáner nutricional'),
-                  subtitle: Text(
-                      'Disponible solo dentro de la Ciudad Universitaria de la UNA Puno.'),
-                ),
-                const ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('NutriCampus v1.0.0'),
-                  subtitle: Text(
-                      'Ingeniería de Software · Grupo 4 · UNA Puno 2026-II'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () async {
-              context.read<EscanerProvider>().limpiar();
-              await auth.logout();
-            },
-            icon: const Icon(Icons.logout),
-            label: const Text('Cerrar sesión'),
-            style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                foregroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
           ),
         ],
       ),
     );
+    if (ok != true || !context.mounted) return;
+    context.read<EscanerProvider>().limpiar();
+    await context.read<AuthProvider>().logout();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = context.watch<AuthProvider>().usuario;
+    final ep = context.watch<EscanerProvider>();
+    final config = context.watch<ConfigProvider>();
+    if (u == null) return const SizedBox.shrink();
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // ---------- Encabezado ----------
+            FondoMarca(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(34),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 64),
+                  child: Column(
+                    children: [
+                      Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.5),
+                                width: 2,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 46,
+                              backgroundColor: Colors.white,
+                              child: Text(
+                                u.iniciales,
+                                style: const TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  color: NcColores.verde,
+                                ),
+                              ),
+                            ),
+                          )
+                          .animate()
+                          .scale(
+                            begin: const Offset(0.6, 0.6),
+                            duration: 700.ms,
+                            curve: Curves.elasticOut,
+                          )
+                          .fadeIn(duration: 300.ms),
+                      const SizedBox(height: 14),
+                      Text(
+                        u.nombreCompleto,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ).entrada(1),
+                      Text(
+                        u.correo,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ).entrada(2),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              u.esEncargado
+                                  ? Icons.storefront_rounded
+                                  : Icons.school_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              u.esEncargado ? 'Encargado del comedor' : u.rol,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ).entrada(3),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ---------- Estadísticas ----------
+            Transform.translate(
+              offset: const Offset(0, -40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: NcTarjeta(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        _Dato(
+                          valor: ep.historial.length.toDouble(),
+                          etiqueta: 'Análisis',
+                          icono: Icons.document_scanner_rounded,
+                          color: NcColores.proteinas,
+                        ),
+                        const VerticalDivider(width: 1),
+                        _Dato(
+                          valor: ep.resumenHoy.calorias,
+                          etiqueta: 'kcal hoy',
+                          icono: Icons.local_fire_department_rounded,
+                          color: NcColores.calorias,
+                        ),
+                        const VerticalDivider(width: 1),
+                        _Dato(
+                          valor: config.metaCalorias.toDouble(),
+                          etiqueta: 'Meta diaria',
+                          icono: Icons.flag_rounded,
+                          color: NcColores.verde,
+                        ),
+                      ],
+                    ),
+                  ),
+                ).entrada(4),
+              ),
+            ),
+
+            // ---------- Opciones ----------
+            Transform.translate(
+              offset: const Offset(0, -20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const TituloSeccion('Preferencias'),
+                    NcTarjeta(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: [
+                          _Opcion(
+                            icono: oscuro
+                                ? Icons.dark_mode_rounded
+                                : Icons.light_mode_rounded,
+                            color: const Color(0xFF6366F1),
+                            titulo: 'Modo oscuro',
+                            trailing: Switch(
+                              value: oscuro,
+                              onChanged: (v) {
+                                HapticFeedback.selectionClick();
+                                config.cambiarTema(
+                                  v ? ThemeMode.dark : ThemeMode.light,
+                                );
+                              },
+                            ),
+                          ),
+                          const Divider(indent: 64),
+                          _Opcion(
+                            icono: Icons.settings_rounded,
+                            color: NcColores.verde,
+                            titulo: 'Configuración',
+                            subtitulo: 'Tema, meta de calorías y más',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ConfiguracionPage(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ).entrada(5),
+                    const SizedBox(height: 20),
+                    const TituloSeccion('NutriCampus'),
+                    NcTarjeta(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: [
+                          const _Opcion(
+                            icono: Icons.location_on_rounded,
+                            color: NcColores.calorias,
+                            titulo: 'Escáner nutricional',
+                            subtitulo:
+                                'Disponible solo dentro de la Ciudad Universitaria de la UNA Puno.',
+                          ),
+                          const Divider(indent: 64),
+                          _Opcion(
+                            icono: Icons.privacy_tip_rounded,
+                            color: NcColores.verde,
+                            titulo: 'Política de privacidad',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const InfoLegalPage(
+                                  info: InfoLegal.privacidad,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Divider(indent: 64),
+                          _Opcion(
+                            icono: Icons.info_rounded,
+                            color: NcColores.proteinas,
+                            titulo: 'Acerca de',
+                            subtitulo:
+                                'NutriCampus ${InfoLegal.version} · Grupo 4 · UNA Puno 2026-II',
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const InfoLegalPage(
+                                  info: InfoLegal.acercaDe,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ).entrada(6),
+                    const SizedBox(height: 24),
+                    OutlinedButton.icon(
+                      onPressed: () => _cerrarSesion(context),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Cerrar sesión'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: NcColores.error,
+                        side: BorderSide(
+                          color: NcColores.error.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ).entrada(7),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  final double valor;
+  final String etiqueta;
+  final IconData icono;
+  final Color color;
+
+  const _Dato({
+    required this.valor,
+    required this.etiqueta,
+    required this.icono,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Column(
+      children: [
+        Icon(icono, color: color, size: 22),
+        const SizedBox(height: 6),
+        ContadorAnimado(
+          valor: valor,
+          estilo: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        Text(etiqueta, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    ),
+  );
+}
+
+class _Opcion extends StatelessWidget {
+  final IconData icono;
+  final Color color;
+  final String titulo;
+  final String? subtitulo;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  const _Opcion({
+    required this.icono,
+    required this.color,
+    required this.titulo,
+    this.subtitulo,
+    this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    onTap: onTap,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+    leading: Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icono, color: color, size: 20),
+    ),
+    title: Text(
+      titulo,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+    ),
+    subtitle: subtitulo == null ? null : Text(subtitulo!),
+    trailing:
+        trailing ??
+        (onTap == null
+            ? null
+            : Icon(Icons.chevron_right_rounded, color: context.nc.tintaSuave)),
+  );
 }
