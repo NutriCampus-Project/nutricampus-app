@@ -70,7 +70,31 @@ class PerfilPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 64),
                   child: Column(
                     children: [
-                      AvatarUsuario(usuario: u, tamano: 104)
+                      GestureDetector(
+                            onTap: () => elegirAvatar(context, u),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AvatarUsuario(usuario: u, tamano: 104),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.edit_rounded,
+                                      size: 16,
+                                      color: NcColores.verde,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
                           .animate()
                           .scale(
                             begin: const Offset(0.6, 0.6),

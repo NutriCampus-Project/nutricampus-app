@@ -1,20 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/usuario.dart';
+import '../providers/config_provider.dart';
 
-/// Avatar del usuario: la inicial de su nombre sobre un gradiente de color
-/// propio (calculado a partir del correo).
+/// Avatar del usuario: un ícono de comida sobre un gradiente de color.
+/// Si el usuario no eligió uno, se le asigna al azar a partir de su correo
+/// (siempre el mismo para el mismo correo).
 class AvatarUsuario extends StatelessWidget {
   final Usuario usuario;
   final double tamano;
   final bool borde;
+
+  /// Fuerza un ícono concreto (para el selector).
+  final int? indice;
 
   const AvatarUsuario({
     super.key,
     required this.usuario,
     this.tamano = 48,
     this.borde = true,
+    this.indice,
   });
+
+  static const iconos = [
+    '🍎', '🥑', '🥕', '🍌', '🍓', '🥦', //
+    '🍇', '🍊', '🍉', '🥝', '🍍', '🌽', //
+    '🍒', '🍋', '🥥', '🍑', '🫐', '🥗', //
+  ];
 
   static const _paletas = [
     [Color(0xFFF97316), Color(0xFFDB2777)],
@@ -23,18 +36,31 @@ class AvatarUsuario extends StatelessWidget {
     [Color(0xFFF59E0B), Color(0xFFEA580C)],
     [Color(0xFFEC4899), Color(0xFF9333EA)],
     [Color(0xFF14B8A6), Color(0xFF0284C7)],
+    [Color(0xFF10B981), Color(0xFF047857)],
   ];
 
-  /// Primera letra del nombre; si falta, la del correo.
-  static String inicial(Usuario u) {
-    final base = u.nombres.trim().isNotEmpty ? u.nombres.trim() : u.correo;
-    return base.isEmpty ? '?' : base[0].toUpperCase();
+  /// Número estable calculado a partir del correo.
+  static int semilla(String correo) {
+    var h = 7;
+    for (final c in correo.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return h;
+  }
+
+  /// Ícono que le toca al usuario (el elegido o el asignado al azar).
+  static int indiceDe(BuildContext context, Usuario u) {
+    final elegido = context.watch<ConfigProvider>().avatarDe(u.correo);
+    if (elegido != null && elegido >= 0 && elegido < iconos.length) {
+      return elegido;
+    }
+    return semilla(u.correo) % iconos.length;
   }
 
   @override
   Widget build(BuildContext context) {
-    final semilla = usuario.correo.codeUnits.fold<int>(0, (a, b) => a + b);
-    final colores = _paletas[semilla % _paletas.length];
+    final i = indice ?? indiceDe(context, usuario);
+    final colores = _paletas[i % _paletas.length];
     return Container(
       width: tamano,
       height: tamano,
@@ -58,13 +84,68 @@ class AvatarUsuario extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Text(
-        inicial(usuario),
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: tamano * 0.44,
-          fontWeight: FontWeight.w800,
-        ),
+        iconos[i],
+        style: TextStyle(fontSize: tamano * 0.5, height: 1.1),
       ),
     );
   }
+}
+
+/// Hoja para que el usuario elija su ícono.
+Future<void> elegirAvatar(BuildContext context, Usuario u) {
+  return showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) {
+      final actual = AvatarUsuario.indiceDe(ctx, u);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Elige tu ícono',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (var i = 0; i < AvatarUsuario.iconos.length; i++)
+                    GestureDetector(
+                      onTap: () {
+                        ctx.read<ConfigProvider>().cambiarAvatar(u.correo, i);
+                        Navigator.pop(ctx);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: i == actual
+                                ? Theme.of(ctx).colorScheme.primary
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: AvatarUsuario(
+                          usuario: u,
+                          tamano: 52,
+                          borde: false,
+                          indice: i,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

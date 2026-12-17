@@ -19,6 +19,7 @@ class ConfigProvider extends ChangeNotifier {
   static const _claveTema = 'pref_tema';
   static const _claveMeta = 'pref_meta_kcal';
   static const _claveAgua = 'pref_agua';
+  static const _claveAvatar = 'pref_avatar_';
 
   static const metaMinima = 1200;
   static const metaMaxima = 4000;
@@ -28,6 +29,8 @@ class ConfigProvider extends ChangeNotifier {
   int _metaCalorias = 2000;
   int _vasosAgua = 0;
   String _fechaAgua = '';
+  final Map<String, int> _avatares = {};
+  SharedPreferences? _prefs;
 
   ThemeMode get modoTema => _modoTema;
   int get metaCalorias => _metaCalorias;
@@ -41,6 +44,7 @@ class ConfigProvider extends ChangeNotifier {
 
   Future<void> cargar() async {
     final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
     _modoTema = ThemeMode.values.firstWhere(
       (m) => m.name == prefs.getString(_claveTema),
       orElse: () => ThemeMode.system,
@@ -80,5 +84,19 @@ class ConfigProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_claveAgua, '$_fechaAgua|$_vasosAgua');
+  }
+
+  // ---------------- Avatar ----------------
+
+  /// Ícono elegido por el usuario de [correo], o null si aún no eligió
+  /// (entonces se usa uno asignado al azar a partir del correo).
+  int? avatarDe(String correo) =>
+      _avatares[correo] ?? _prefs?.getInt('$_claveAvatar$correo');
+
+  Future<void> cambiarAvatar(String correo, int indice) async {
+    _avatares[correo] = indice;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('$_claveAvatar$correo', indice);
   }
 }
