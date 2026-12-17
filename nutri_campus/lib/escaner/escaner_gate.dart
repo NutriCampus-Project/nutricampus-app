@@ -1,6 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -29,11 +30,18 @@ Future<void> onEscanearPressed(BuildContext context) async {
     builder: (_) => const PopScope(
       canPop: false,
       child: AlertDialog(
-        content: Row(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 20),
-            Expanded(child: Text('Verificando tu ubicación en el campus…')),
+            SizedBox(height: 8),
+            _RadarGps(),
+            SizedBox(height: 20),
+            Text(
+              'Verificando tu ubicación en el campus…',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            SizedBox(height: 4),
           ],
         ),
       ),
@@ -42,13 +50,18 @@ Future<void> onEscanearPressed(BuildContext context) async {
 
   final zona = await escaner.zona();
   // Con el emulador (ubicación simulada) solo se permite en modo debug.
-  final geo = GeolocalizacionService(zona, bloquearUbicacionSimulada: !kDebugMode);
+  final geo = GeolocalizacionService(
+    zona,
+    bloquearUbicacionSimulada: !kDebugMode,
+  );
   final r = await geo.validarUbicacion();
   navegador.pop(); // cierra el diálogo
 
   if (kDebugMode) {
-    debugPrint('GPS -> estado=${r.estado.name} lat=${r.lat} lng=${r.lng} '
-        'precision=${r.precisionM} distBorde=${r.distanciaBordeM}');
+    debugPrint(
+      'GPS -> estado=${r.estado.name} lat=${r.lat} lng=${r.lng} '
+      'precision=${r.precisionM} distBorde=${r.distanciaBordeM}',
+    );
   }
   if (!context.mounted) return;
 
@@ -70,29 +83,71 @@ Future<void> onEscanearPressed(BuildContext context) async {
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.verified, color: NcColores.verde),
-            title: const Text('Ubicación validada en el campus UNA Puno'),
-            subtitle: r.precisionM != null
-                ? Text('Precisión del GPS: ${r.precisionM!.round()} m')
-                : null,
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.photo_camera),
-            title: const Text('Tomar foto del plato'),
-            onTap: () => Navigator.pop(ctx, ImageSource.camera),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_library),
-            title: const Text('Elegir foto de la galería'),
-            onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-          ),
-          const SizedBox(height: 8),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: ctx.nc.verdeSuave,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.verified_rounded,
+                    color: NcColores.verde,
+                    size: 28,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Ubicación validada en el campus UNA Puno',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        if (r.precisionM != null)
+                          Text(
+                            'Precisión del GPS: ${r.precisionM!.round()} m',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ).entrada(0),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _OpcionFoto(
+                    icono: Icons.photo_camera_rounded,
+                    titulo: 'Tomar foto del plato',
+                    gradiente: NcColores.gradienteMarca,
+                    onTap: () => Navigator.pop(ctx, ImageSource.camera),
+                  ).entrada(1),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _OpcionFoto(
+                    icono: Icons.photo_library_rounded,
+                    titulo: 'Elegir foto de la galería',
+                    gradiente: const LinearGradient(
+                      colors: [Color(0xFF818CF8), Color(0xFF4F46E5)],
+                    ),
+                    onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+                  ).entrada(2),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -116,8 +171,11 @@ Future<void> onEscanearPressed(BuildContext context) async {
   final bytes = await foto.readAsBytes();
   if (!context.mounted) return;
   if (bytes.length > maxBytesImagen) {
-    mostrarMensaje(context, 'La imagen supera los 5 MB. Elige otra foto.',
-        error: true);
+    mostrarMensaje(
+      context,
+      'La imagen supera los 5 MB. Elige otra foto.',
+      error: true,
+    );
     return;
   }
 
@@ -142,9 +200,11 @@ Future<XFile?> _capturarConCamara(BuildContext context) async {
   }
   if (!context.mounted) return null;
   if (camaras.isEmpty) {
-    mostrarMensaje(context,
-        'No se detectó ninguna cámara. Puedes elegir una foto de la galería.',
-        error: true);
+    mostrarMensaje(
+      context,
+      'No se detectó ninguna cámara. Puedes elegir una foto de la galería.',
+      error: true,
+    );
     return null;
   }
   final trasera = camaras.firstWhere(
@@ -157,20 +217,104 @@ Future<XFile?> _capturarConCamara(BuildContext context) async {
 }
 
 String mensajeRF06(ResultadoUbicacion r) => switch (r.estado) {
-      EstadoUbicacion.fueraDelCampus => r.distanciaBordeM != null
-          ? 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno '
+  EstadoUbicacion.fueraDelCampus =>
+    r.distanciaBordeM != null
+        ? 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno '
               '(distancia aproximada al límite: ${r.distanciaBordeM!.round()} m).'
-          : 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno.',
-      EstadoUbicacion.gpsDesactivado =>
-        'Activa el GPS de tu dispositivo para usar el escáner.',
-      EstadoUbicacion.permisoDenegado =>
-        'Necesitamos el permiso de ubicación para verificar que estás en el campus.',
-      EstadoUbicacion.permisoDenegadoPermanente =>
-        'El permiso de ubicación está bloqueado. Habilítalo en Ajustes de la aplicación.',
-      EstadoUbicacion.precisionInsuficiente =>
-        'No se pudo determinar tu ubicación con precisión '
-            '(${r.precisionM?.round() ?? '-'} m). Sal a un espacio abierto e inténtalo de nuevo.',
-      EstadoUbicacion.ubicacionSimulada =>
-        'Se detectó una ubicación simulada. Desactívala para continuar.',
-      _ => 'No se pudo verificar tu ubicación. Inténtalo nuevamente.',
-    };
+        : 'El escáner nutricional solo está disponible dentro del campus de la UNA Puno.',
+  EstadoUbicacion.gpsDesactivado =>
+    'Activa el GPS de tu dispositivo para usar el escáner.',
+  EstadoUbicacion.permisoDenegado =>
+    'Necesitamos el permiso de ubicación para verificar que estás en el campus.',
+  EstadoUbicacion.permisoDenegadoPermanente =>
+    'El permiso de ubicación está bloqueado. Habilítalo en Ajustes de la aplicación.',
+  EstadoUbicacion.precisionInsuficiente =>
+    'No se pudo determinar tu ubicación con precisión '
+        '(${r.precisionM?.round() ?? '-'} m). Sal a un espacio abierto e inténtalo de nuevo.',
+  EstadoUbicacion.ubicacionSimulada =>
+    'Se detectó una ubicación simulada. Desactívala para continuar.',
+  _ => 'No se pudo verificar tu ubicación. Inténtalo nuevamente.',
+};
+
+class _RadarGps extends StatelessWidget {
+  const _RadarGps();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 96,
+    height: 96,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        for (var i = 0; i < 2; i++)
+          Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: NcColores.verde.withValues(alpha: 0.25),
+                ),
+              )
+              .animate(onPlay: (c) => c.repeat(), delay: (i * 600).ms)
+              .scaleXY(begin: 0.3, end: 1, duration: 1200.ms)
+              .fadeOut(duration: 1200.ms),
+        Container(
+          width: 52,
+          height: 52,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: NcColores.gradienteMarca,
+          ),
+          child: const Icon(Icons.my_location_rounded, color: Colors.white),
+        ),
+      ],
+    ),
+  );
+}
+
+class _OpcionFoto extends StatelessWidget {
+  final IconData icono;
+  final String titulo;
+  final Gradient gradiente;
+  final VoidCallback onTap;
+
+  const _OpcionFoto({
+    required this.icono,
+    required this.titulo,
+    required this.gradiente,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Presionable(
+    onTap: onTap,
+    child: Container(
+      height: 132,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: gradiente,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icono, color: Colors.white),
+          ),
+          Text(
+            titulo,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

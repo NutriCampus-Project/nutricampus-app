@@ -29,7 +29,7 @@ class ApiClient {
 
   final http.Client _http;
   String? _token;
-  String _baseUrl = AppConfig.urlPorDefecto;
+  final String _baseUrl = AppConfig.urlPorDefecto;
 
   /// Se invoca cuando la API responde 401 (token vencido o revocado).
   void Function()? onSesionExpirada;
@@ -42,12 +42,8 @@ class ApiClient {
   Future<void> cargar() async {
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString(_claveToken);
-    _baseUrl = await AppConfig.leerUrl();
-  }
-
-  Future<void> cambiarUrl(String url) async {
-    await AppConfig.guardarUrl(url);
-    _baseUrl = await AppConfig.leerUrl();
+    // Limpia la URL personalizada que guardaban versiones anteriores.
+    await AppConfig.limpiarUrlAntigua();
   }
 
   Future<void> guardarToken(String? token) async {
@@ -61,9 +57,9 @@ class ApiClient {
   }
 
   Map<String, String> get _cabeceras => {
-        'Accept': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
+    'Accept': 'application/json',
+    if (_token != null) 'Authorization': 'Bearer $_token',
+  };
 
   Uri _uri(String ruta, [Map<String, String>? query]) =>
       Uri.parse('$_baseUrl$ruta').replace(queryParameters: query);
@@ -71,19 +67,21 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String ruta, {Map<String, String>? query}) =>
       _enviar(() => _http.get(_uri(ruta, query), headers: _cabeceras));
 
-  Future<Map<String, dynamic>> post(String ruta, [Object? cuerpo]) =>
-      _enviar(() => _http.post(
-            _uri(ruta),
-            headers: {..._cabeceras, 'Content-Type': 'application/json'},
-            body: jsonEncode(cuerpo ?? {}),
-          ));
+  Future<Map<String, dynamic>> post(String ruta, [Object? cuerpo]) => _enviar(
+    () => _http.post(
+      _uri(ruta),
+      headers: {..._cabeceras, 'Content-Type': 'application/json'},
+      body: jsonEncode(cuerpo ?? {}),
+    ),
+  );
 
-  Future<Map<String, dynamic>> put(String ruta, Object cuerpo) =>
-      _enviar(() => _http.put(
-            _uri(ruta),
-            headers: {..._cabeceras, 'Content-Type': 'application/json'},
-            body: jsonEncode(cuerpo),
-          ));
+  Future<Map<String, dynamic>> put(String ruta, Object cuerpo) => _enviar(
+    () => _http.put(
+      _uri(ruta),
+      headers: {..._cabeceras, 'Content-Type': 'application/json'},
+      body: jsonEncode(cuerpo),
+    ),
+  );
 
   Future<Map<String, dynamic>> delete(String ruta) =>
       _enviar(() => _http.delete(_uri(ruta), headers: _cabeceras));
@@ -99,8 +97,13 @@ class ApiClient {
       final req = http.MultipartRequest('POST', _uri(ruta))
         ..headers.addAll(_cabeceras)
         ..fields.addAll(campos)
-        ..files.add(http.MultipartFile.fromBytes('imagen', bytes,
-            filename: nombreArchivo));
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'imagen',
+            bytes,
+            filename: nombreArchivo,
+          ),
+        );
       return http.Response.fromStream(await _http.send(req));
     }, timeout: const Duration(seconds: 45));
   }
@@ -114,12 +117,16 @@ class ApiClient {
       r = await peticion().timeout(timeout);
     } on TimeoutException {
       throw ApiException(
-          'El servidor tardó demasiado en responder. Revisa tu conexión.');
+        'El servidor tardó demasiado en responder. Revisa tu conexión.',
+      );
     } on SocketException {
       throw ApiException(
-          'No se pudo conectar con el servidor ($_baseUrl). Revisa tu conexión o la URL del servidor.');
+        'No se pudo conectar con el servidor. Revisa tu conexión a internet.',
+      );
     } on http.ClientException {
-      throw ApiException('No se pudo conectar con el servidor ($_baseUrl).');
+      throw ApiException(
+        'No se pudo conectar con el servidor. Revisa tu conexión a internet.',
+      );
     }
 
     Map<String, dynamic> json = {};
@@ -144,7 +151,9 @@ class ApiClient {
       onSesionExpirada?.call();
     }
     throw ApiException(
-      (json['mensaje'] ?? json['message'] ?? 'Error del servidor (${r.statusCode}).')
+      (json['mensaje'] ??
+              json['message'] ??
+              'Error del servidor (${r.statusCode}).')
           .toString(),
       codigo: r.statusCode,
       estado: json['estado']?.toString(),

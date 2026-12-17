@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Vista de cámara para capturar la fotografía del alimento (RF07).
 class CamaraEscanerPage extends StatefulWidget {
@@ -53,32 +54,110 @@ class _CamaraEscanerPageState extends State<CamaraEscanerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Escanear alimento')),
+      backgroundColor: Colors.black,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        title: const Text('Escanear alimento'),
+        foregroundColor: Colors.white,
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+      ),
       body: FutureBuilder<void>(
         future: _initFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            );
           }
           if (snapshot.hasError || !_controller.value.isInitialized) {
             return const Center(
-              child: Text('Error al inicializar la cámara.'),
+              child: Text(
+                'Error al inicializar la cámara.',
+                style: TextStyle(color: Colors.white),
+              ),
             );
           }
           return Stack(
             fit: StackFit.expand,
             children: [
-              CameraPreview(_controller),
+              Center(child: CameraPreview(_controller)),
+              // Marco guía para encuadrar el plato
+              IgnorePointer(
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.all(36),
+                      child: CustomPaint(painter: _MarcoGuia()),
+                    ),
+                  ),
+                ),
+              ),
               Positioned(
-                bottom: 32,
+                top: MediaQuery.paddingOf(context).top + 64,
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: FloatingActionButton.large(
-                    onPressed: _capturando ? null : _tomarFoto,
-                    child: _capturando
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Icon(Icons.camera_alt),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text(
+                      'Encuadra todo el plato dentro del marco',
+                      style: TextStyle(color: Colors.white, fontSize: 13),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: MediaQuery.paddingOf(context).bottom + 36,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: GestureDetector(
+                    onTap: _capturando ? null : _tomarFoto,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      width: 84,
+                      height: 84,
+                      padding: EdgeInsets.all(_capturando ? 10 : 6),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 4),
+                      ),
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF10B981), Color(0xFF047857)],
+                          ),
+                        ),
+                        child: _capturando
+                            ? const Padding(
+                                padding: EdgeInsets.all(18),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 3,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt_rounded,
+                                color: Colors.white,
+                                size: 32,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -88,4 +167,34 @@ class _CamaraEscanerPageState extends State<CamaraEscanerPage> {
       ),
     );
   }
+}
+
+class _MarcoGuia extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    const l = 36.0;
+    final w = size.width, h = size.height;
+    final path = Path()
+      ..moveTo(0, l)
+      ..lineTo(0, 0)
+      ..lineTo(l, 0)
+      ..moveTo(w - l, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, l)
+      ..moveTo(w, h - l)
+      ..lineTo(w, h)
+      ..lineTo(w - l, h)
+      ..moveTo(l, h)
+      ..lineTo(0, h)
+      ..lineTo(0, h - l);
+    canvas.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

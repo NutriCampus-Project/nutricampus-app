@@ -9,11 +9,19 @@ import 'package:nutri_campus/core/api_client.dart';
 import 'package:nutri_campus/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Pantalla de un celular típico (1080 x 2340 px, densidad 3).
+void _pantallaCelular(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('es'));
 
   testWidgets('Sin sesión se muestra la pantalla de inicio de sesión',
       (tester) async {
+    _pantallaCelular(tester);
     SharedPreferences.setMockInitialValues({});
     final api = ApiClient(cliente: MockClient((_) async => http.Response('{}', 200)));
     await tester.pumpWidget(NutriCampusApp(api: api));
@@ -25,6 +33,7 @@ void main() {
   });
 
   testWidgets('P02/P04: login correcto abre el menú del día', (tester) async {
+    _pantallaCelular(tester);
     SharedPreferences.setMockInitialValues({});
     final hoy = DateTime.now();
     final f =
@@ -79,6 +88,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Menú del día'), findsOneWidget);
+    // El menú está debajo del consejo y del contador de agua.
+    await tester.scrollUntilVisible(
+      find.text('Trucha frita'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('Trucha frita'), findsOneWidget);
     // RNF05: el escáner está a un toque desde la pantalla principal.
@@ -87,6 +102,7 @@ void main() {
 
   testWidgets('P02: credenciales incorrectas muestran el mensaje de error',
       (tester) async {
+    _pantallaCelular(tester);
     SharedPreferences.setMockInitialValues({});
     final api = ApiClient(
         cliente: MockClient((_) async => http.Response(
