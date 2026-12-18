@@ -9,6 +9,7 @@ import '../providers/escaner_provider.dart';
 import '../widgets/avatar_usuario.dart';
 import '../widgets/comunes.dart';
 import 'configuracion_page.dart';
+import 'cuenta_dialogos.dart';
 import 'info_legal_page.dart';
 
 /// Perfil del usuario, accesos rápidos y cierre de sesión.
@@ -239,6 +240,37 @@ class PerfilPage extends StatelessWidget {
                         ],
                       ),
                     ).entrada(5),
+                    const SizedBox(height: 20),
+                    const TituloSeccion('Mi cuenta'),
+                    NcTarjeta(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: [
+                          _Opcion(
+                            icono: Icons.edit_rounded,
+                            color: NcColores.verde,
+                            titulo: 'Editar perfil',
+                            subtitulo: 'Nombres y apellidos',
+                            onTap: () => editarPerfil(context),
+                          ),
+                          const Divider(indent: 64),
+                          _Opcion(
+                            icono: Icons.password_rounded,
+                            color: NcColores.proteinas,
+                            titulo: 'Cambiar contraseña',
+                            onTap: () => cambiarContrasena(context),
+                          ),
+                          const Divider(indent: 64),
+                          _Opcion(
+                            icono: Icons.delete_forever_rounded,
+                            color: NcColores.error,
+                            titulo: 'Eliminar mi cuenta',
+                            subtitulo: 'Borra tu cuenta y tu historial',
+                            onTap: () => eliminarCuenta(context),
+                          ),
+                        ],
+                      ),
+                    ).entrada(6),
                     const SizedBox(height: 20),
                     const TituloSeccion('NutriCampus'),
                     NcTarjeta(

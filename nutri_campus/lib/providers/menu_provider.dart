@@ -30,6 +30,8 @@ class MenuProvider extends ChangeNotifier {
           .toList();
     } on ApiException catch (e) {
       error = e.mensaje;
+    } catch (_) {
+      error = 'No se pudo leer el menú. Inténtalo nuevamente.';
     } finally {
       ultimaDuracion = reloj.elapsed;
       cargando = false;
@@ -52,13 +54,22 @@ class MenuProvider extends ChangeNotifier {
     required List<Plato> platos,
     String? observacion,
   }) async {
+    final cuerpo = {
+      'fecha': formato(fecha),
+      'turno': turno,
+      'observacion': observacion,
+      'platos': platos.map((p) => p.toJson()).toList(),
+    };
     try {
-      await api.post('/menus', {
-        'fecha': formato(fecha),
-        'turno': turno,
-        'observacion': observacion,
-        'platos': platos.map((p) => p.toJson()).toList(),
-      });
+      try {
+        await api.post('/menus', cuerpo);
+      } on ApiException catch (e) {
+        // Si ya existe un menú para esa fecha y turno, la API responde 409
+        // con su id: se actualiza con PUT.
+        final id = e.cuerpo?['menu_id'];
+        if (e.codigo != 409 || id == null) rethrow;
+        await api.put('/menus/$id', cuerpo);
+      }
       if (formato(fecha) == formato(this.fecha)) await cargar();
       return null;
     } on ApiException catch (e) {

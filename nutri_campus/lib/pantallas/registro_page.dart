@@ -23,6 +23,7 @@ class _RegistroPageState extends State<RegistroPage> {
   final _correo = TextEditingController();
   final _password = TextEditingController();
   final _confirmar = TextEditingController();
+  final _codigoEncargado = TextEditingController();
   String _rol = 'Estudiante';
   bool _ocultar = true;
 
@@ -34,7 +35,14 @@ class _RegistroPageState extends State<RegistroPage> {
 
   @override
   void dispose() {
-    for (final c in [_nombres, _apellidos, _correo, _password, _confirmar]) {
+    for (final c in [
+      _nombres,
+      _apellidos,
+      _correo,
+      _password,
+      _confirmar,
+      _codigoEncargado,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -50,6 +58,7 @@ class _RegistroPageState extends State<RegistroPage> {
       correo: _correo.text,
       rol: _rol,
       password: _password.text,
+      codigoEncargado: _rol == 'Encargado' ? _codigoEncargado.text : null,
     );
     if (!mounted) return;
     if (ok && auth.correoPorVerificar != null) {
@@ -203,6 +212,29 @@ class _RegistroPageState extends State<RegistroPage> {
                     ),
                 ],
               ).entrada(i++),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                child: _rol != 'Encargado'
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: TextFormField(
+                          controller: _codigoEncargado,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Código de Encargado',
+                            helperText:
+                                'Lo entrega la administración del comedor.',
+                            prefixIcon: Icon(Icons.vpn_key_rounded),
+                          ),
+                          validator: (v) =>
+                              _rol == 'Encargado' && (v ?? '').trim().isEmpty
+                              ? 'Ingresa el código de Encargado.'
+                              : null,
+                        ),
+                      ),
+              ),
               const SizedBox(height: 20),
               TextFormField(
                 controller: _password,

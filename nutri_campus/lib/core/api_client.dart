@@ -83,6 +83,15 @@ class ApiClient {
     ),
   );
 
+  Future<Map<String, dynamic>> deleteConCuerpo(String ruta, Object cuerpo) =>
+      _enviar(
+        () => _http.delete(
+          _uri(ruta),
+          headers: {..._cabeceras, 'Content-Type': 'application/json'},
+          body: jsonEncode(cuerpo),
+        ),
+      );
+
   Future<Map<String, dynamic>> delete(String ruta) =>
       _enviar(() => _http.delete(_uri(ruta), headers: _cabeceras));
 
@@ -92,6 +101,7 @@ class ApiClient {
     required List<int> bytes,
     required String nombreArchivo,
     required Map<String, String> campos,
+    String campoArchivo = 'imagen',
   }) {
     return _enviar(() async {
       final req = http.MultipartRequest('POST', _uri(ruta))
@@ -99,7 +109,7 @@ class ApiClient {
         ..fields.addAll(campos)
         ..files.add(
           http.MultipartFile.fromBytes(
-            'imagen',
+            campoArchivo,
             bytes,
             filename: nombreArchivo,
           ),
@@ -126,6 +136,11 @@ class ApiClient {
     } on http.ClientException {
       throw ApiException(
         'No se pudo conectar con el servidor. Revisa tu conexión a internet.',
+      );
+    } on Exception {
+      // Certificados, DNS u otros fallos de red: nunca dejar la app cargando.
+      throw ApiException(
+        'No se pudo conectar con el servidor. Inténtalo nuevamente.',
       );
     }
 

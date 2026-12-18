@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../widgets/comunes.dart';
+import 'recuperar_contrasena_page.dart';
 import 'registro_page.dart';
 import 'verificar_correo_page.dart';
 
@@ -203,7 +204,25 @@ class _LoginPageState extends State<LoginPage> {
                                   ? 'Ingresa tu contraseña.'
                                   : null,
                             ).entrada(6),
-                            const SizedBox(height: 28),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: auth.ocupado
+                                    ? null
+                                    : () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              RecuperarContrasenaPage(
+                                                correoInicial: _correo.text
+                                                    .trim(),
+                                              ),
+                                        ),
+                                      ),
+                                child: const Text('¿Olvidaste tu contraseña?'),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             BotonGradiente(
                               texto: 'Iniciar sesión',
                               icono: Icons.arrow_forward_rounded,

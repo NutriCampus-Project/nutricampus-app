@@ -37,6 +37,10 @@ class AuthProvider extends ChangeNotifier {
       if (e.noAutorizado) await api.guardarToken(null);
       // Sin conexión: se pide iniciar sesión nuevamente.
       estado = EstadoSesion.sinSesion;
+    } catch (_) {
+      // Respuesta inesperada: nunca quedarse en la pantalla de carga.
+      await api.guardarToken(null);
+      estado = EstadoSesion.sinSesion;
     }
     notifyListeners();
   }
@@ -65,6 +69,7 @@ class AuthProvider extends ChangeNotifier {
     required String correo,
     required String rol,
     required String password,
+    String? codigoEncargado,
   }) => _ejecutar(() async {
     final r = await api.post('/register', {
       'nombres': nombres.trim(),
@@ -72,6 +77,8 @@ class AuthProvider extends ChangeNotifier {
       'correo': correo.trim().toLowerCase(),
       'rol': rol,
       'password': password,
+      if (codigoEncargado != null && codigoEncargado.trim().isNotEmpty)
+        'codigo_encargado': codigoEncargado.trim(),
     });
     if (r['token'] == null) {
       // La API envió un código al correo: falta verificarlo.
@@ -102,6 +109,75 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> reenviarCodigo(String correo) => _ejecutar(() async {
     await api.post('/resend-code', {'correo': correo});
   });
+
+  // ---------------- Contraseña olvidada ----------------
+
+  /// Pide a la API un código para cambiar la contraseña.
+  Future<bool> olvideContrasena(String correo) => _ejecutar(() async {
+    await api.post('/forgot-password', {'correo': correo.trim().toLowerCase()});
+  });
+
+  /// Cambia la contraseña con el código del correo e inicia sesión.
+  Future<bool> restablecerContrasena({
+    required String correo,
+    required String codigo,
+    required String password,
+  }) => _ejecutar(() async {
+    final r = await api.post('/reset-password', {
+      'correo': correo.trim().toLowerCase(),
+      'codigo': codigo,
+      'password': password,
+    });
+    if (r['token'] == null) {
+      throw ApiException(
+        'Contraseña actualizada. Ahora inicia sesión con la nueva.',
+      );
+    }
+    await _abrirSesion(r);
+  });
+
+  // ---------------- Cuenta ----------------
+
+  Future<bool> actualizarPerfil(String nombres, String apellidos) =>
+      _ejecutar(() async {
+        final r = await api.put('/me', {
+          'nombres': nombres.trim(),
+          'apellidos': apellidos.trim(),
+        });
+        if (r['usuario'] is Map<String, dynamic>) {
+          final nuevo = Usuario.fromJson(r['usuario']);
+          // Se respeta cómo escribió nombres y apellidos.
+          usuario = Usuario(
+            id: nuevo.id,
+            nombres: nombres.trim(),
+            apellidos: apellidos.trim(),
+            correo: nuevo.correo,
+            rol: nuevo.rol,
+          );
+        }
+      });
+
+  Future<bool> cambiarContrasena(String actual, String nueva) =>
+      _ejecutar(() async {
+        await api.put('/me/password', {
+          'password_actual': actual,
+          'password': nueva,
+        });
+      });
+
+  /// Elimina la cuenta y todos sus datos en el servidor.
+  Future<bool> eliminarCuenta(String password) async {
+    final ok = await _ejecutar(() async {
+      await api.deleteConCuerpo('/me', {'password': password});
+    });
+    if (ok) {
+      await api.guardarToken(null);
+      usuario = null;
+      estado = EstadoSesion.sinSesion;
+      notifyListeners();
+    }
+    return ok;
+  }
 
   Future<void> logout() async {
     try {
@@ -138,6 +214,9 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       error = e.mensaje;
+      return false;
+    } catch (_) {
+      error = 'La respuesta del servidor no es válida. Inténtalo nuevamente.';
       return false;
     } finally {
       ocupado = false;

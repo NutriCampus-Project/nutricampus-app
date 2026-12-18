@@ -21,16 +21,29 @@ class EscanerProvider extends ChangeNotifier {
   Future<ZonaCampus> zona() async {
     if (_zona != null) return _zona!;
     try {
-      final r = await api.get('/zona-campus');
+      Map<String, dynamic> r;
+      try {
+        r = await api.get('/zona-campus');
+      } on ApiException catch (e) {
+        if (e.codigo != 404) rethrow;
+        r = await api.get('/zonas-campus');
+      }
       final z = r['zona'] as Map<String, dynamic>;
+      final puntos = (z['vertices'] ?? z['poligono']) as List;
       _zona = ZonaCampus(
-        vertices: (z['vertices'] as List)
-            .map((v) => PuntoGeo(
-                (v['lat'] as num).toDouble(), (v['lng'] as num).toDouble()))
+        vertices: puntos
+            .map(
+              (v) => PuntoGeo(
+                (v['lat'] as num).toDouble(),
+                (v['lng'] as num).toDouble(),
+              ),
+            )
             .toList(),
-        margenMetros: (z['margen_metros'] as num?)?.toDouble() ?? 15,
+        margenMetros:
+            ((z['margen_metros'] ?? z['margen_error_m']) as num?)?.toDouble() ??
+            15,
       );
-    } on ApiException {
+    } catch (_) {
       _zona = ZonaCampus.unaPuno;
     }
     return _zona!;
@@ -56,13 +69,39 @@ class EscanerProvider extends ChangeNotifier {
     notifyListeners();
     final reloj = Stopwatch()..start();
     try {
-      final r = await api.subirImagen(
-        '/analisis',
-        bytes: bytes,
-        nombreArchivo: nombreArchivo,
-        campos: {'latitud': '$latitud', 'longitud': '$longitud'},
-      );
-      resultado = AnalisisNutricional.fromJson(r['analisis']);
+      final campos = {'latitud': '$latitud', 'longitud': '$longitud'};
+      Map<String, dynamic> r;
+      try {
+        r = await api.subirImagen(
+          '/analisis',
+          bytes: bytes,
+          nombreArchivo: nombreArchivo,
+          campos: campos,
+        );
+      } on ApiException catch (e) {
+        if (e.codigo != 404 && e.codigo != 405) rethrow;
+        // Versión de la API con POST /escaneos (campo "foto").
+        r = await api.subirImagen(
+          '/escaneos',
+          bytes: bytes,
+          nombreArchivo: nombreArchivo,
+          campoArchivo: 'foto',
+          campos: {
+            ...campos,
+            'archivo': nombreArchivo,
+            'tamano_kb': '${(bytes.length / 1024).ceil()}',
+          },
+        );
+      }
+      final datos = r['analisis'] is Map<String, dynamic>
+          ? r['analisis'] as Map<String, dynamic>
+          : {
+              ...(r['reporte'] as Map<String, dynamic>),
+              'id': r['analisis_id'] ?? 0,
+              'imagen_url': r['imagen_url'],
+              'fecha': r['fecha'],
+            };
+      resultado = AnalisisNutricional.fromJson(datos);
       etapa = EtapaEscaner.listo;
       historial.insert(0, resultado!);
       _actualizarResumen(resultado!);
@@ -70,6 +109,10 @@ class EscanerProvider extends ChangeNotifier {
     } on ApiException catch (e) {
       error = e.mensaje;
       estadoError = e.estado;
+      etapa = EtapaEscaner.error;
+      return null;
+    } catch (_) {
+      error = 'La respuesta del servidor no es válida. Inténtalo nuevamente.';
       etapa = EtapaEscaner.error;
       return null;
     } finally {
@@ -96,13 +139,21 @@ class EscanerProvider extends ChangeNotifier {
     errorHistorial = null;
     notifyListeners();
     try {
-      final r = await api.get('/historial', query: {'por_pagina': '50'});
-      historial = ((r['analisis'] as List?) ?? [])
+      final r = await api.get(
+        '/historial',
+        query: {'por_pagina': '50', 'limite': '50'},
+      );
+      final lista = (r['analisis'] ?? r['historial']) as List? ?? [];
+      historial = lista
           .map((a) => AnalisisNutricional.fromJson(a as Map<String, dynamic>))
           .toList();
-      resumenHoy = ResumenDia.fromJson(r['resumen_hoy']);
+      resumenHoy = r['resumen_hoy'] is Map<String, dynamic>
+          ? ResumenDia.fromJson(r['resumen_hoy'])
+          : _resumenLocal();
     } on ApiException catch (e) {
       errorHistorial = e.mensaje;
+    } catch (_) {
+      errorHistorial = 'No se pudo leer tu historial. Inténtalo nuevamente.';
     } finally {
       cargandoHistorial = false;
       notifyListeners();
@@ -118,6 +169,25 @@ class EscanerProvider extends ChangeNotifier {
     } on ApiException catch (e) {
       return e.mensaje;
     }
+  }
+
+  /// Resumen de hoy calculado con el historial (si la API no lo envía).
+  ResumenDia _resumenLocal() {
+    final hoy = DateTime.now();
+    var r = const ResumenDia();
+    for (final a in historial) {
+      if (a.fecha.year == hoy.year &&
+          a.fecha.month == hoy.month &&
+          a.fecha.day == hoy.day) {
+        r = ResumenDia(
+          cantidad: r.cantidad + 1,
+          calorias: r.calorias + a.calorias,
+          proteinas: r.proteinas + a.proteinas,
+          carbohidratos: r.carbohidratos + a.carbohidratos,
+        );
+      }
+    }
+    return r;
   }
 
   void _actualizarResumen(AnalisisNutricional a) {
