@@ -6,6 +6,7 @@ import '../models/usuario.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/comunes.dart';
 import 'info_legal_page.dart';
+import 'verificar_correo_page.dart';
 
 /// Registro de usuarios (RF01).
 class RegistroPage extends StatefulWidget {
@@ -51,7 +52,14 @@ class _RegistroPageState extends State<RegistroPage> {
       password: _password.text,
     );
     if (!mounted) return;
-    if (ok) {
+    if (ok && auth.correoPorVerificar != null) {
+      HapticFeedback.mediumImpact();
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => VerificarCorreoPage(correo: auth.correoPorVerificar!),
+        ),
+      );
+    } else if (ok) {
       HapticFeedback.heavyImpact();
       mostrarMensaje(context, 'Cuenta creada. ¡Bienvenido(a) a NutriCampus!');
       Navigator.of(context).popUntil((r) => r.isFirst);
