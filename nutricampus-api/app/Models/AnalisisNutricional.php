@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
 class AnalisisNutricional extends Model
 {
@@ -48,15 +47,5 @@ class AnalisisNutricional extends Model
     public function alimentos(): HasMany
     {
         return $this->hasMany(AlimentoDetectado::class, 'analisis_nutricional_id');
-    }
-
-    /**
-     * URL pública de la foto del plato (requiere `php artisan storage:link`).
-     */
-    public function imagenUrl(): ?string
-    {
-        return $this->imagen_path !== null
-            ? Storage::disk('public')->url($this->imagen_path)
-            : null;
     }
 }

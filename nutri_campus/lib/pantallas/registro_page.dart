@@ -61,11 +61,12 @@ class _RegistroPageState extends State<RegistroPage> {
       codigoEncargado: _rol == 'Encargado' ? _codigoEncargado.text : null,
     );
     if (!mounted) return;
-    if (ok && auth.correoPorVerificar != null) {
+    final porVerificar = auth.correoPorVerificar;
+    if (ok && porVerificar != null) {
       HapticFeedback.mediumImpact();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => VerificarCorreoPage(correo: auth.correoPorVerificar!),
+          builder: (_) => VerificarCorreoPage(correo: porVerificar),
         ),
       );
     } else if (ok) {
@@ -100,8 +101,6 @@ class _RegistroPageState extends State<RegistroPage> {
 
   static const _iconosRol = {
     'Estudiante': Icons.school_rounded,
-    'Docente': Icons.co_present_rounded,
-    'Administrativo': Icons.badge_rounded,
     'Encargado': Icons.storefront_rounded,
   };
 
@@ -180,7 +179,7 @@ class _RegistroPageState extends State<RegistroPage> {
               ).entrada(i++),
               const SizedBox(height: 20),
               Text(
-                'Rol en la universidad',
+                'Modo de uso',
                 style: TextStyle(fontWeight: FontWeight.w600, color: nc.tinta),
               ).entrada(i++),
               const SizedBox(height: 10),
@@ -212,6 +211,13 @@ class _RegistroPageState extends State<RegistroPage> {
                     ),
                 ],
               ).entrada(i++),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Docentes y personal administrativo usan el modo Estudiante.',
+                  style: TextStyle(fontSize: 12, color: nc.tintaSuave),
+                ),
+              ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutCubic,

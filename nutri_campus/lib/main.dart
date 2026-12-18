@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
+import 'core/notificaciones.dart';
 import 'pantallas/inicio_page.dart';
 import 'pantallas/login_page.dart';
 import 'providers/auth_provider.dart';
@@ -25,19 +26,29 @@ Future<void> main() async {
       systemNavigationBarColor: Colors.transparent,
     ),
   );
-  runApp(NutriCampusApp(api: ApiClient()));
+  runApp(
+    NutriCampusApp(
+      api: ApiClient(),
+      notificaciones: NotificacionesMenu.instancia,
+    ),
+  );
 }
 
 class NutriCampusApp extends StatelessWidget {
   final ApiClient api;
-  const NutriCampusApp({super.key, required this.api});
+  final NotificacionesMenu? notificaciones;
+  const NutriCampusApp({super.key, required this.api, this.notificaciones});
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         Provider<ApiClient>.value(value: api),
-        ChangeNotifierProvider(create: (_) => ConfigProvider()..cargar()),
+        ChangeNotifierProvider(
+          create: (_) =>
+              ConfigProvider(api: api, notificaciones: notificaciones)
+                ..cargar(),
+        ),
         ChangeNotifierProvider(create: (_) => AuthProvider(api)..iniciar()),
         ChangeNotifierProvider(create: (_) => MenuProvider(api)),
         ChangeNotifierProvider(create: (_) => EscanerProvider(api)),

@@ -13,7 +13,8 @@ class Usuario {
     required this.rol,
   });
 
-  static const roles = ['Estudiante', 'Docente', 'Administrativo', 'Encargado'];
+  /// Docentes y personal administrativo usan el modo Estudiante.
+  static const roles = ['Estudiante', 'Encargado'];
 
   bool get esEncargado => rol == 'Encargado';
   String get nombreCompleto => '$nombres $apellidos';

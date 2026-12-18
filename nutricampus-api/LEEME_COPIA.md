@@ -1,13 +1,14 @@
-# Copia de nutricampus-api con los cambios de cuenta
+# Copia de nutricampus-api con los cambios nuevos
 
 Esta carpeta es una copia del repositorio `NutriCampus-Project/nutricampus-api`
-(rama `main` al 18/12/2026, incluye el interruptor de GPS de Jordan) con estos cambios agregados:
+(rama `main` al 18/12/2026, ya sin el turno Cena) con estos cambios agregados:
 
-- Recuperar contraseña con código (`POST /api/forgot-password`, `POST /api/reset-password`).
-- Editar perfil, cambiar contraseña y eliminar cuenta (`PUT /api/me`, `PUT /api/me/password`, `DELETE /api/me`).
-- Foto del plato en el historial (`imagen_url`) y `resumen_hoy`.
-- Correos con códigos enviados después de responder.
-- `/api/health` indica si Gemini y Groq están configurados.
+- Registro solo con los modos Estudiante y Encargado (docentes y administrativos usan Estudiante).
+- Meta calórica y agua guardadas en el servidor: `GET/PUT /api/me/preferencias`, `GET/PUT /api/agua`.
+- Panel web del Encargado en `/panel` para publicar, editar y eliminar menús desde el navegador.
+- Medición de tiempos: cabeceras `X-Response-Time-Ms` y `Server-Timing`, registro de solicitudes lentas
+  y `/api/health` que comprueba la base de datos.
+- Pruebas nuevas en `tests/Feature/NuevasFuncionesTest.php` (41 pruebas en total pasan).
 
 Detalle en `docs/API_CONTRACT.md` (secciones 5.7 a 5.9).
 
@@ -17,7 +18,8 @@ Desde una copia de `nutricampus-api`:
 
 ```
 cp -r ../nutricampus-app/nutricampus-api/* .
-git add -A && git commit -m "feat(cuenta): recuperar contraseña, perfil, eliminar cuenta y fotos"
+rm LEEME_COPIA.md
+git add -A && git commit -m "feat(api): panel web del Encargado, meta y agua en el servidor y medicion de tiempos"
 git push
 ```
 
@@ -27,6 +29,8 @@ git push
 git pull
 composer install --no-dev
 php artisan migrate --force
-php artisan storage:link
 php artisan config:clear
+php artisan view:clear
 ```
+
+El panel queda en `https://<servidor>/panel` (sin `/api`).

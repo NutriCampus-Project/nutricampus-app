@@ -16,15 +16,12 @@ class CodigoVerificacionMail extends Mailable
         public readonly string $nombreUsuario,
         public readonly string $codigo,
         public readonly int $minutosValidez = 15,
-        public readonly string $proposito = 'verificacion',
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: $this->proposito === 'recuperacion'
-                ? 'Recupera tu contraseña - NutriCampus UNA Puno'
-                : 'Código de verificación - NutriCampus UNA Puno',
+            subject: 'Código de verificación - NutriCampus UNA Puno',
         );
     }
 

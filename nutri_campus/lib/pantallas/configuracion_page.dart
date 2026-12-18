@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/config_provider.dart';
 import '../widgets/comunes.dart';
 import 'calculadora_meta_page.dart';
+import 'diagnostico_page.dart';
 import 'info_legal_page.dart';
 
 /// Preferencias de la aplicación: apariencia, meta nutricional e información.
@@ -143,6 +144,65 @@ class ConfiguracionPage extends StatelessWidget {
             ),
           ).entrada(3),
           const SizedBox(height: 24),
+          const TituloSeccion('Notificaciones').entrada(4),
+          NcTarjeta(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  value: config.recordatorioMenu,
+                  activeThumbColor: NcColores.verde,
+                  secondary: const Icon(
+                    Icons.notifications_active_rounded,
+                    color: NcColores.verde,
+                  ),
+                  title: const Text(
+                    'Recordatorio del menú',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Un aviso diario con el desayuno y el almuerzo del comedor.',
+                  ),
+                  onChanged: (v) async {
+                    HapticFeedback.selectionClick();
+                    final ok = await config.cambiarRecordatorio(v);
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Activa las notificaciones de NutriCampus en los '
+                            'ajustes del teléfono.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                if (config.recordatorioMenu) ...[
+                  const Divider(indent: 64),
+                  ListTile(
+                    leading: const Icon(Icons.schedule_rounded),
+                    title: const Text('Hora del aviso'),
+                    trailing: Text(
+                      config.horaRecordatorio.format(context),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: NcColores.verde,
+                      ),
+                    ),
+                    onTap: () async {
+                      final h = await showTimePicker(
+                        context: context,
+                        initialTime: config.horaRecordatorio,
+                      );
+                      if (h != null) await config.cambiarHoraRecordatorio(h);
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ).entrada(4),
+          const SizedBox(height: 24),
           const TituloSeccion('Información').entrada(4),
           NcTarjeta(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -167,6 +227,16 @@ class ConfiguracionPage extends StatelessWidget {
                   color: NcColores.carbohidratos,
                   titulo: 'Términos de uso',
                   onTap: () => _abrir(context, InfoLegal.terminos),
+                ),
+                const Divider(indent: 64),
+                _Opcion(
+                  icono: Icons.speed_rounded,
+                  color: NcColores.proteinas,
+                  titulo: 'Rendimiento y disponibilidad',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DiagnosticoPage()),
+                  ),
                 ),
                 const Divider(indent: 64),
                 _Opcion(

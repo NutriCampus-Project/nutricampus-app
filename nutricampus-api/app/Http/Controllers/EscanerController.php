@@ -91,68 +91,34 @@ class EscanerController extends Controller
             $porciones = [];
         }
 
-        // Copia de la foto para el historial (solo usuarios con sesión).
-        $imagenPath = null;
-        if ($usuario !== null && $rutaImagen !== null && is_file($rutaImagen)) {
-            $imagenPath = $this->guardarFoto((int) $usuario->id, $rutaImagen, $archivo);
-        }
-
         try {
             $resultado = $this->servicioIA->analizarImagen($archivo, $tamanoKb, $porciones, $rutaImagen);
+
+            if (! $resultado->esExitoso()) {
+                return response()->json($resultado->toArray(), 422);
+            }
+
+            $respuesta = [
+                'estado' => 'OK',
+                'mensaje' => 'Analisis nutricional con IA completado correctamente.',
+                'reporte' => $resultado->toArray(),
+            ];
+
+            if ($usuario !== null) {
+                [$latitud, $longitud] = $this->extraerCoordenadas($request);
+                $imagenPath = $this->guardarImagenPublica($request, (int) $usuario->id, $archivo, $archivoTemporal);
+                $analisis = $this->historial->guardarAnalisis($usuario, $resultado, $latitud, $longitud, $imagenPath);
+                $respuesta['analisis_id'] = $analisis->id;
+                $respuesta['imagen_url'] = $imagenPath !== null ? Storage::disk('public')->url($imagenPath) : null;
+                $respuesta['fecha'] = $analisis->created_at?->toIso8601String();
+            }
         } finally {
             if ($archivoTemporal !== null && is_file($archivoTemporal)) {
                 @unlink($archivoTemporal);
             }
         }
 
-        if (! $resultado->esExitoso()) {
-            if ($imagenPath !== null) {
-                Storage::disk('public')->delete($imagenPath);
-            }
-
-            return response()->json($resultado->toArray(), 422);
-        }
-
-        $respuesta = [
-            'estado' => 'OK',
-            'mensaje' => 'Analisis nutricional con IA completado correctamente.',
-            'reporte' => $resultado->toArray(),
-        ];
-
-        if ($usuario !== null) {
-            [$latitud, $longitud] = $this->extraerCoordenadas($request);
-            $analisis = $this->historial->guardarAnalisis($usuario, $resultado, $latitud, $longitud, $imagenPath);
-            $respuesta['analisis_id'] = $analisis->id;
-            $respuesta['imagen_url'] = $analisis->imagenUrl();
-            $respuesta['fecha'] = $analisis->created_at?->toIso8601String();
-        }
-
         return response()->json($respuesta, 200);
-    }
-
-    /**
-     * Guarda una copia de la foto en el disco público con un nombre aleatorio.
-     */
-    private function guardarFoto(int $userId, string $rutaImagen, string $archivo): ?string
-    {
-        $extension = strtolower(pathinfo($archivo, PATHINFO_EXTENSION));
-        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-            $extension = 'jpg';
-        }
-        $destino = "analisis/{$userId}/".Str::uuid()->toString().".{$extension}";
-
-        try {
-            $contenido = file_get_contents($rutaImagen);
-            if ($contenido === false || ! Storage::disk('public')->put($destino, $contenido)) {
-                return null;
-            }
-
-            return $destino;
-        } catch (\Throwable $e) {
-            report($e);
-
-            return null;
-        }
     }
 
     private function validarAccesoInvitado(Request $request): ?JsonResponse
@@ -292,6 +258,37 @@ class EscanerController extends Controller
             'tamano_kb' => $tamanoKb,
             'ruta_temporal' => $rutaTemporal,
         ];
+    }
+
+    private function guardarImagenPublica(
+        Request $request,
+        int $userId,
+        string $archivo,
+        ?string $archivoTemporal
+    ): ?string {
+        $ext = strtolower(pathinfo($archivo, PATHINFO_EXTENSION));
+        if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {
+            $ext = 'jpg';
+        }
+
+        $directorio = "escaneos/{$userId}";
+        $nombreArchivo = Str::uuid()->toString().".{$ext}";
+        $rutaRelativa = "{$directorio}/{$nombreArchivo}";
+
+        if ($request->hasFile('foto')) {
+            $request->file('foto')?->storeAs($directorio, $nombreArchivo, 'public');
+
+            return $rutaRelativa;
+        }
+
+        if ($archivoTemporal !== null && is_file($archivoTemporal)) {
+            $contenido = file_get_contents($archivoTemporal);
+            if ($contenido !== false && Storage::disk('public')->put($rutaRelativa, $contenido)) {
+                return $rutaRelativa;
+            }
+        }
+
+        return null;
     }
 
     /**
