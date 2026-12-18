@@ -1,7 +1,7 @@
 # Copia de nutricampus-api con los cambios de cuenta
 
 Esta carpeta es una copia del repositorio `NutriCampus-Project/nutricampus-api`
-(rama `main` al 18/12/2026) con estos cambios agregados:
+(rama `main` al 18/12/2026, incluye el interruptor de GPS de Jordan) con estos cambios agregados:
 
 - Recuperar contraseña con código (`POST /api/forgot-password`, `POST /api/reset-password`).
 - Editar perfil, cambiar contraseña y eliminar cuenta (`PUT /api/me`, `PUT /api/me/password`, `DELETE /api/me`).

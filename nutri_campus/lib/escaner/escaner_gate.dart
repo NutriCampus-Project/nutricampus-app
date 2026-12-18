@@ -23,59 +23,77 @@ Future<void> onEscanearPressed(BuildContext context) async {
   final escaner = context.read<EscanerProvider>();
   final navegador = Navigator.of(context);
 
-  // Diálogo de espera mientras se lee el GPS.
+  // ¿El servidor exige estar dentro del campus? (interruptor de la API)
   showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => const PopScope(
       canPop: false,
-      child: AlertDialog(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: 8),
-            _RadarGps(),
-            SizedBox(height: 20),
-            Text(
-              'Verificando tu ubicación en el campus…',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            SizedBox(height: 4),
-          ],
-        ),
-      ),
+      child: Center(child: CircularProgressIndicator()),
     ),
   );
-
-  final zona = await escaner.zona();
-  // Con el emulador (ubicación simulada) solo se permite en modo debug.
-  final geo = GeolocalizacionService(
-    zona,
-    bloquearUbicacionSimulada: !kDebugMode,
-  );
-  final r = await geo.validarUbicacion();
-  navegador.pop(); // cierra el diálogo
-
-  if (kDebugMode) {
-    debugPrint(
-      'GPS -> estado=${r.estado.name} lat=${r.lat} lng=${r.lng} '
-      'precision=${r.precisionM} distBorde=${r.distanciaBordeM}',
-    );
-  }
+  final obligatorio = await escaner.gpsObligatorio();
+  navegador.pop();
   if (!context.mounted) return;
 
-  if (!r.habilitaCamara) {
-    // RF06: la cámara NO se abre; se muestra el aviso informativo.
-    final reintentar = await navegador.push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AvisoUbicacionPage(mensaje: mensajeRF06(r)),
+  ResultadoUbicacion? r;
+  if (obligatorio) {
+    // Diálogo de espera mientras se lee el GPS.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(height: 8),
+              _RadarGps(),
+              SizedBox(height: 20),
+              Text(
+                'Verificando tu ubicación en el campus…',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              SizedBox(height: 4),
+            ],
+          ),
+        ),
       ),
     );
-    if (reintentar == true && context.mounted) {
-      await onEscanearPressed(context);
+
+    final zona = await escaner.zona();
+    // Con el emulador (ubicación simulada) solo se permite en modo debug.
+    final geo = GeolocalizacionService(
+      zona,
+      zonasExtra: escaner.zonasExtra,
+      bloquearUbicacionSimulada: !kDebugMode,
+    );
+    final res = await geo.validarUbicacion();
+    r = res;
+    navegador.pop(); // cierra el diálogo
+
+    if (kDebugMode) {
+      debugPrint(
+        'GPS -> estado=${res.estado.name} lat=${res.lat} lng=${res.lng} '
+        'precision=${res.precisionM} distBorde=${res.distanciaBordeM}',
+      );
     }
-    return;
+    if (!context.mounted) return;
+
+    if (!res.habilitaCamara) {
+      // RF06: la cámara NO se abre; se muestra el aviso informativo.
+      final reintentar = await navegador.push<bool>(
+        MaterialPageRoute(
+          builder: (_) => AvisoUbicacionPage(mensaje: mensajeRF06(res)),
+        ),
+      );
+      if (reintentar == true && context.mounted) {
+        await onEscanearPressed(context);
+      }
+      return;
+    }
   }
 
   // RF05 cumplido: recién ahora se habilita la cámara (RF07).
@@ -107,13 +125,15 @@ Future<void> onEscanearPressed(BuildContext context) async {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Ubicación validada en el campus UNA Puno',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        Text(
+                          r == null
+                              ? 'Escáner disponible en cualquier ubicación'
+                              : 'Ubicación validada en el campus UNA Puno',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        if (r.precisionM != null)
+                        if (r?.precisionM != null)
                           Text(
-                            'Precisión del GPS: ${r.precisionM!.round()} m',
+                            'Precisión del GPS: ${r!.precisionM!.round()} m',
                             style: Theme.of(ctx).textTheme.bodySmall,
                           ),
                       ],
@@ -184,8 +204,8 @@ Future<void> onEscanearPressed(BuildContext context) async {
       builder: (_) => ReporteNutricionalPage(
         bytes: bytes,
         nombreArchivo: nombreArchivo,
-        latitud: r.lat!,
-        longitud: r.lng!,
+        latitud: r?.lat,
+        longitud: r?.lng,
       ),
     ),
   );

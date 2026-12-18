@@ -37,10 +37,19 @@ class ResultadoUbicacion {
 class GeolocalizacionService {
   final ZonaCampus zona;
 
+  /// Otras zonas habilitadas (la API puede tener varias sedes o áreas).
+  final List<ZonaCampus> zonasExtra;
+
   /// En pruebas con emulador (ubicación simulada) se pasa false.
   final bool bloquearUbicacionSimulada;
 
-  GeolocalizacionService(this.zona, {this.bloquearUbicacionSimulada = true});
+  GeolocalizacionService(
+    this.zona, {
+    this.zonasExtra = const [],
+    this.bloquearUbicacionSimulada = true,
+  });
+
+  List<ZonaCampus> get _zonas => [zona, ...zonasExtra];
 
   Future<ResultadoUbicacion> validarUbicacion() async {
     try {
@@ -59,7 +68,8 @@ class GeolocalizacionService {
       }
       if (permiso == LocationPermission.deniedForever) {
         return const ResultadoUbicacion(
-            EstadoUbicacion.permisoDenegadoPermanente);
+          EstadoUbicacion.permisoDenegadoPermanente,
+        );
       }
 
       // 3. Coordenadas actuales (máxima precisión, límite de 10 s)
@@ -74,7 +84,10 @@ class GeolocalizacionService {
       if (bloquearUbicacionSimulada && pos.isMocked) {
         return const ResultadoUbicacion(EstadoUbicacion.ubicacionSimulada);
       }
-      if (pos.accuracy > zona.margenMetros) {
+      final margenMayor = _zonas
+          .map((z) => z.margenMetros)
+          .reduce((a, b) => a > b ? a : b);
+      if (pos.accuracy > margenMayor) {
         return ResultadoUbicacion(
           EstadoUbicacion.precisionInsuficiente,
           lat: pos.latitude,
@@ -84,8 +97,12 @@ class GeolocalizacionService {
       }
 
       // 5. Condición espacial (RNF03)
-      final distancia = zona.distanciaAlBordeM(pos.latitude, pos.longitude);
-      final permitido = zona.permiteUbicacion(pos.latitude, pos.longitude);
+      final distancia = _zonas
+          .map((z) => z.distanciaAlBordeM(pos.latitude, pos.longitude))
+          .reduce((a, b) => a < b ? a : b);
+      final permitido = _zonas.any(
+        (z) => z.permiteUbicacion(pos.latitude, pos.longitude),
+      );
 
       return ResultadoUbicacion(
         permitido

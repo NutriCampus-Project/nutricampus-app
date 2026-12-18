@@ -16,6 +16,26 @@ class EscanerProvider extends ChangeNotifier {
   // ---------------- Zona del campus ----------------
   ZonaCampus? _zona;
 
+  /// Otras zonas activas que envía la API (además de la principal).
+  List<ZonaCampus> zonasExtra = [];
+
+  static ZonaCampus _leerZona(Map<String, dynamic> z) {
+    final puntos = (z['vertices'] ?? z['poligono']) as List;
+    return ZonaCampus(
+      vertices: puntos
+          .map(
+            (v) => PuntoGeo(
+              (v['lat'] as num).toDouble(),
+              (v['lng'] as num).toDouble(),
+            ),
+          )
+          .toList(),
+      margenMetros:
+          ((z['margen_metros'] ?? z['margen_error_m']) as num?)?.toDouble() ??
+          15,
+    );
+  }
+
   /// Polígono del campus. Se descarga de la API (tabla zonas_campus) y, si no
   /// hay conexión, se usa el polígono incluido en la app.
   Future<ZonaCampus> zona() async {
@@ -28,25 +48,44 @@ class EscanerProvider extends ChangeNotifier {
         if (e.codigo != 404) rethrow;
         r = await api.get('/zonas-campus');
       }
-      final z = r['zona'] as Map<String, dynamic>;
-      final puntos = (z['vertices'] ?? z['poligono']) as List;
-      _zona = ZonaCampus(
-        vertices: puntos
-            .map(
-              (v) => PuntoGeo(
-                (v['lat'] as num).toDouble(),
-                (v['lng'] as num).toDouble(),
-              ),
-            )
-            .toList(),
-        margenMetros:
-            ((z['margen_metros'] ?? z['margen_error_m']) as num?)?.toDouble() ??
-            15,
-      );
+      _zona = _leerZona(r['zona'] as Map<String, dynamic>);
+      final principalId = (r['zona'] as Map)['id'];
+      zonasExtra = ((r['zonas'] as List?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .where((z) => z['id'] == null || z['id'] != principalId)
+          .where((z) => z['activa'] != false)
+          .map(_leerZona)
+          .toList();
     } catch (_) {
       _zona = ZonaCampus.unaPuno;
     }
     return _zona!;
+  }
+
+  bool? _gpsObligatorio;
+  DateTime? _gpsConsultado;
+
+  /// ¿El servidor exige estar dentro del campus para escanear?
+  /// La API nueva tiene un interruptor (NUTRICAMPUS_CAMPUS_GEOFENCE_ENABLED)
+  /// y lo informa en `geofence_activo`. Si la API no lo informa o no responde,
+  /// se mantiene la validación por GPS.
+  Future<bool> gpsObligatorio() async {
+    final vigente =
+        _gpsConsultado != null &&
+        DateTime.now().difference(_gpsConsultado!) < const Duration(minutes: 5);
+    if (_gpsObligatorio != null && vigente) return _gpsObligatorio!;
+    try {
+      final centro = ZonaCampus.unaPuno.vertices.first;
+      final r = await api.post('/zonas-campus/validar', {
+        'latitud': centro.lat,
+        'longitud': centro.lng,
+      });
+      _gpsObligatorio = r['geofence_activo'] != false;
+      _gpsConsultado = DateTime.now();
+    } catch (_) {
+      return _gpsObligatorio ?? true;
+    }
+    return _gpsObligatorio!;
   }
 
   // ---------------- Análisis ----------------
@@ -59,8 +98,8 @@ class EscanerProvider extends ChangeNotifier {
   Future<AnalisisNutricional?> analizar({
     required List<int> bytes,
     required String nombreArchivo,
-    required double latitud,
-    required double longitud,
+    double? latitud,
+    double? longitud,
   }) async {
     etapa = EtapaEscaner.analizando;
     error = null;
@@ -69,7 +108,10 @@ class EscanerProvider extends ChangeNotifier {
     notifyListeners();
     final reloj = Stopwatch()..start();
     try {
-      final campos = {'latitud': '$latitud', 'longitud': '$longitud'};
+      final campos = {
+        if (latitud != null) 'latitud': '$latitud',
+        if (longitud != null) 'longitud': '$longitud',
+      };
       Map<String, dynamic> r;
       try {
         r = await api.subirImagen(

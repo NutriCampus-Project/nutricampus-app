@@ -13,15 +13,15 @@ import '../widgets/comunes.dart';
 class ReporteNutricionalPage extends StatefulWidget {
   final Uint8List bytes;
   final String nombreArchivo;
-  final double latitud;
-  final double longitud;
+  final double? latitud;
+  final double? longitud;
 
   const ReporteNutricionalPage({
     super.key,
     required this.bytes,
     required this.nombreArchivo,
-    required this.latitud,
-    required this.longitud,
+    this.latitud,
+    this.longitud,
   });
 
   @override
