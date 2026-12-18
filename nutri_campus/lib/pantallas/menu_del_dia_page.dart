@@ -260,7 +260,7 @@ class _Encabezado extends StatelessWidget {
                           style: TextStyle(color: blanco70, fontSize: 13),
                         ),
                         Text(
-                          'Hola, $nombre 👋',
+                          'Hola, $nombre',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

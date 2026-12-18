@@ -37,6 +37,10 @@ class AuthProvider extends ChangeNotifier {
       if (e.noAutorizado) await api.guardarToken(null);
       // Sin conexión: se pide iniciar sesión nuevamente.
       estado = EstadoSesion.sinSesion;
+    } catch (_) {
+      // Respuesta inesperada: nunca quedarse en la pantalla de carga.
+      await api.guardarToken(null);
+      estado = EstadoSesion.sinSesion;
     }
     notifyListeners();
   }
@@ -138,6 +142,9 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       error = e.mensaje;
+      return false;
+    } catch (_) {
+      error = 'La respuesta del servidor no es válida. Inténtalo nuevamente.';
       return false;
     } finally {
       ocupado = false;
