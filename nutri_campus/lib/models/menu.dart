@@ -45,7 +45,7 @@ class MenuDiario {
     required this.platos,
   });
 
-  static const turnos = ['Desayuno', 'Almuerzo', 'Cena'];
+  static const turnos = ['Desayuno', 'Almuerzo'];
 
   factory MenuDiario.fromJson(Map<String, dynamic> j) => MenuDiario(
     id: (j['id'] as num).toInt(),
