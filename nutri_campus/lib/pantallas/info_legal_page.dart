@@ -15,7 +15,7 @@ enum InfoLegal {
     ),
     (
       'Funciones principales',
-      '• Menú del día del comedor (desayuno, almuerzo y cena).\n'
+      '• Menú del día del comedor (desayuno y almuerzo).\n'
           '• Escáner nutricional con IA, disponible dentro del campus.\n'
           '• Historial de tus análisis y resumen diario de calorías, '
           'proteínas y carbohidratos.\n'
