@@ -27,6 +27,7 @@ class MenuProvider extends ChangeNotifier {
       final r = await api.get('/menus', query: {'fecha': formato(fecha)});
       menus = ((r['menus'] as List?) ?? [])
           .map((m) => MenuDiario.fromJson(m as Map<String, dynamic>))
+          .where((m) => MenuDiario.turnos.contains(m.turno))
           .toList();
     } on ApiException catch (e) {
       error = e.mensaje;

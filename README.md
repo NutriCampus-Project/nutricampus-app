@@ -12,7 +12,7 @@ El backend (Laravel + MySQL) está en [nutricampus-api](https://github.com/Nutri
 |---|---|---|
 | Registro | Nombres, apellidos, correo institucional (@est.unap.edu.pe o @unap.edu.pe), rol y contraseña | RF01 |
 | Inicio de sesión | Correo y contraseña, token guardado en el dispositivo | RF02 |
-| Gestión del menú (Encargado) | Registrar, editar y eliminar desayuno, almuerzo o cena con sus platos | RF03 |
+| Gestión del menú (Encargado) | Registrar, editar y eliminar desayuno o almuerzo con sus platos | RF03 |
 | Menú del día (principal) | Menú vigente, navegación por fechas, botón "Escanear alimento" | RF04, RNF05 |
 | Aviso de ubicación | Mensaje cuando el GPS está fuera del campus, desactivado o sin permiso | RF05, RF06 |
 | Cámara / galería | Tomar o elegir la foto del plato (solo con ubicación validada) | RF07 |

@@ -50,16 +50,14 @@ class NcColores {
     'Desayuno' => const LinearGradient(
       colors: [Color(0xFFFBBF24), Color(0xFFF97316)],
     ),
-    'Almuerzo' => const LinearGradient(
+    _ => const LinearGradient(
       colors: [Color(0xFF34D399), Color(0xFF059669)],
     ),
-    _ => const LinearGradient(colors: [Color(0xFF818CF8), Color(0xFF4F46E5)]),
   };
 
   static Color colorTurno(String turno) => switch (turno) {
     'Desayuno' => const Color(0xFFF97316),
-    'Almuerzo' => verde,
-    _ => const Color(0xFF4F46E5),
+    _ => verde,
   };
 }
 

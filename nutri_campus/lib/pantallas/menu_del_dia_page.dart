@@ -623,14 +623,12 @@ class _TarjetaTurno extends StatelessWidget {
 
   IconData get _icono => switch (menu.turno) {
     'Desayuno' => Icons.free_breakfast_rounded,
-    'Almuerzo' => Icons.lunch_dining_rounded,
-    _ => Icons.dinner_dining_rounded,
+    _ => Icons.lunch_dining_rounded,
   };
 
   String get _horario => switch (menu.turno) {
     'Desayuno' => 'Mañana',
-    'Almuerzo' => 'Mediodía',
-    _ => 'Noche',
+    _ => 'Mediodía',
   };
 
   @override
