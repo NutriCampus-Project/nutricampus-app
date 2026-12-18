@@ -7,7 +7,9 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SyntheticDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -182,10 +184,12 @@ class HistorialTest extends TestCase
 
     public function test_seeder_datos_sinteticos_es_idempotente_y_cubre_niveles_caloricos(): void
     {
+        Storage::fake('public');
+
         $this->seed(SyntheticDataSeeder::class);
         $this->seed(SyntheticDataSeeder::class);
 
-        $this->assertDatabaseCount('analisis_nutricionales', 15);
+        $this->assertDatabaseCount('analisis_nutricionales', 20);
         $this->assertSame(6, User::count());
 
         $niveles = AnalisisNutricional::all()
@@ -193,8 +197,69 @@ class HistorialTest extends TestCase
             ->countBy()
             ->all();
 
-        $this->assertSame(7, $niveles['ADECUADO'] ?? 0);
-        $this->assertSame(4, $niveles['ALTO'] ?? 0);
-        $this->assertSame(4, $niveles['BAJO'] ?? 0);
+        $this->assertSame(10, $niveles['ADECUADO'] ?? 0);
+        $this->assertSame(5, $niveles['ALTO'] ?? 0);
+        $this->assertSame(5, $niveles['BAJO'] ?? 0);
+
+        $demo = User::where('email', 'estudiante@est.unap.edu.pe')->firstOrFail();
+        $analisisDemo = AnalisisNutricional::where('user_id', $demo->id)->get();
+        $fechasDemo = $analisisDemo
+            ->map(fn (AnalisisNutricional $a): string => $a->created_at?->toDateString() ?? '')
+            ->unique()
+            ->count();
+
+        $this->assertCount(8, $analisisDemo);
+        $this->assertSame(7, $fechasDemo);
+
+        foreach ($analisisDemo as $item) {
+            $this->assertNotNull($item->imagen_path);
+            Storage::disk('public')->assertExists($item->imagen_path);
+        }
+    }
+
+    public function test_escaneo_con_imagen_real_guarda_imagen_url_y_borra_archivo_al_eliminar(): void
+    {
+        Storage::fake('public');
+        config()->set('services.vision_ia.provider', 'local');
+
+        $usuario = User::factory()->create();
+        Sanctum::actingAs($usuario);
+
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $archivo = UploadedFile::fake()->createWithContent('plato_trucha.png', $pngBytes);
+
+        $res = $this->post('/api/escaneos', [
+            'foto' => $archivo,
+            'latitud' => -15.8240,
+            'longitud' => -70.0168,
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJsonPath('estado', 'OK')
+            ->assertJsonStructure(['estado', 'mensaje', 'analisis_id', 'imagen_url', 'fecha', 'reporte']);
+
+        $analisisId = (int) $res->json('analisis_id');
+        $imagenUrl = (string) $res->json('imagen_url');
+
+        $this->assertStringContainsString('/storage/escaneos/'.$usuario->id.'/', $imagenUrl);
+        $this->assertStringEndsWith('.png', $imagenUrl);
+
+        $registro = AnalisisNutricional::findOrFail($analisisId);
+        $this->assertNotNull($registro->imagen_path);
+        Storage::disk('public')->assertExists($registro->imagen_path);
+
+        $this->getJson('/api/historial')
+            ->assertStatus(200)
+            ->assertJsonPath('historial.0.imagen_url', $imagenUrl);
+
+        $this->getJson("/api/historial/{$analisisId}")
+            ->assertStatus(200)
+            ->assertJsonPath('analisis.imagen_url', $imagenUrl);
+
+        $this->deleteJson("/api/historial/{$analisisId}")
+            ->assertStatus(200)
+            ->assertJsonPath('estado', 'OK');
+
+        Storage::disk('public')->assertMissing($registro->imagen_path);
     }
 }

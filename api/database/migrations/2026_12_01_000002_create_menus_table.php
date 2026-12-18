@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('menus', function (Blueprint $table) {
             $table->id();
             $table->date('fecha');
-            $table->string('turno', 20); // Desayuno, Almuerzo, Cena
+            $table->string('turno', 20); // Desayuno, Almuerzo
             $table->string('observacion', 255)->nullable();
             $table->foreignId('usuario_id')->constrained('usuarios'); // encargado que lo publicó
             $table->timestamps();

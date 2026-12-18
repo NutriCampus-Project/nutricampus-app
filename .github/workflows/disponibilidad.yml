@@ -1,0 +1,36 @@
+name: Disponibilidad de la API
+
+# Mide cada 30 minutos si la API responde y cuánto tarda (RNF01 y RNF07).
+# El resultado queda en el resumen de cada ejecución (pestaña Actions).
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Medir la API
+        env:
+          API: ${{ vars.API_URL || 'https://13-185-33-65.sslip.io/api' }}
+        run: |
+          echo "## Disponibilidad de la API ($(date -u +'%Y-%m-%d %H:%M UTC'))" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Ruta | HTTP | Tiempo total (s) | Objetivo |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          caidas=0
+          for par in "/health|—" "/menus/hoy|menos de 3 s"; do
+            ruta="${par%%|*}"; objetivo="${par##*|}"
+            salida=$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 20 "$API$ruta" || echo "000 20")
+            codigo="${salida%% *}"; tiempo="${salida##* }"
+            echo "| $ruta | $codigo | $tiempo | $objetivo |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$codigo" -lt 200 ] || [ "$codigo" -ge 500 ]; then caidas=$((caidas+1)); fi
+          done
+          if [ "$caidas" -gt 0 ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "⚠️ La API no respondió correctamente en $caidas ruta(s)." >> "$GITHUB_STEP_SUMMARY"
+          fi

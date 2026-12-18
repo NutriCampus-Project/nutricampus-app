@@ -191,7 +191,7 @@ Acepta `correo` o `email`.
 
 ### 5.3 Gestión y Consulta del Menú Diario (`RF03`, `RF04`, `RNF01`)
 
-- Turnos válidos: `Desayuno`, `Almuerzo`, `Cena`.
+- Turnos válidos: `Desayuno`, `Almuerzo`.
 - `fecha` estricta: `AAAA-MM-DD` (zona horaria `America/Lima`).
 - Nombre del plato: obligatorio, máximo `100` caracteres. Ingredientes: obligatorio.
 
@@ -249,7 +249,7 @@ Soporta **ambos** formatos:
 ```json
 {
   "fecha": "2026-12-13",
-  "turno": "Cena",
+  "turno": "Desayuno",
   "plato_principal": "Pollo al horno con puré de papa",
   "ingredientes": "Pollo, papa amarilla, leche, ensalada"
 }
@@ -377,25 +377,23 @@ También acepta `"imagen_base64"` (Base64 o Data URI `data:image/jpeg;base64,...
 - **`GET /api/historial/{id}`**: devuelve el detalle completo de un análisis propio; responde **`404`** si no existe o pertenece a otro usuario.
 - **`DELETE /api/historial/{id}`**: elimina un análisis propio y sus alimentos detectados en cascada; responde **`404`** si pertenece a otro usuario.
 
----
+### 5.7 Preferencias del usuario: meta calórica y agua (`RF17`, `RF18`, `auth:sanctum`)
 
-### 5.7 Cuenta del usuario (recuperación, perfil y eliminación)
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| GET | `/api/me/preferencias` | — | `{ "preferencias": { "meta_kcal": 2300 \| null, "meta_vasos_agua": 8 } }` |
+| PUT | `/api/me/preferencias` | `{ "meta_kcal": 800..6000 \| null, "meta_vasos_agua": 1..20 }` | igual que GET |
+| GET | `/api/agua?fecha=AAAA-MM-DD` | — (fecha opcional, por defecto hoy) | `{ "fecha", "vasos", "meta_vasos", "ultimos_7_dias": [{ "fecha", "vasos" }] }` |
+| PUT | `/api/agua` | `{ "fecha": "AAAA-MM-DD" (opcional), "vasos": 0..30 }` | `{ "fecha", "vasos", "meta_vasos" }` |
 
-| Método | Ruta | Auth | Cuerpo | Respuesta |
-|---|---|---|---|---|
-| `POST` | `/api/forgot-password` | — | `{ "correo" }` | `200` siempre (no revela si el correo existe). Envía un código de 6 dígitos válido 15 min. Límite 3 cada 15 min. |
-| `POST` | `/api/reset-password` | — | `{ "correo", "codigo", "password" }` | `200` con `token` y `usuario` (inicia sesión y cierra las demás). `422` código incorrecto o vencido, `429` tras 5 intentos. |
-| `PUT` | `/api/me` | Sanctum | `{ "nombres", "apellidos" }` | `200` con `usuario` actualizado. |
-| `PUT` | `/api/me/password` | Sanctum | `{ "password_actual", "password" }` | `200`; cierra las otras sesiones. `422` si la actual no coincide. |
-| `DELETE` | `/api/me` | Sanctum | `{ "password" }` | `200`; borra la cuenta, su historial y sus fotos (requisito de Google Play). |
+Un registro por usuario y día (`uq_consumo_agua_usuario_fecha`). No se aceptan fechas futuras (422).
 
-### 5.8 Cambios en escáner e historial
+### 5.8 Medición de tiempos y disponibilidad (`RNF01`, `RNF02`, `RNF07`)
 
-- `POST /api/escaneos` (con sesión) guarda una copia de la foto y responde además `imagen_url` y `fecha`.
-- `GET /api/historial` incluye `resumen_hoy` (`cantidad`, `calorias`, `proteinas`, `carbohidratos`) e `imagen_url` en cada análisis.
-- Las fotos se sirven desde `/storage`: en el servidor ejecutar una vez `php artisan storage:link`.
-- `GET /api/health` incluye `ia.gemini_configurado` y `ia.groq_configurado` para saber si la IA real está activa.
+- Toda respuesta de `/api/*` incluye `X-Response-Time-Ms` y `Server-Timing: app;dur=...`.
+- Las solicitudes más lentas que `NUTRICAMPUS_SLOW_REQUEST_MS` (3000 ms) se registran en `storage/logs` como "Solicitud lenta".
+- `GET /api/health` comprueba la base de datos (`base_datos`, `base_datos_ms`) y responde 503 si falla.
 
-### 5.9 Correos en segundo plano
+### 5.9 Panel web del Encargado (`/panel`)
 
-Los correos con códigos se envían después de responder la petición, así el registro no espera al servidor de correo. Para enviarlos en el acto: `NUTRICAMPUS_CORREO_SEGUNDO_PLANO=false`.
+Páginas web (no JSON) servidas por la misma API: `GET /panel/login`, `GET /panel` (menús de la semana), publicar, editar y eliminar menús. Solo entra el rol Encargado con el correo verificado. Usa sesión web con protección CSRF y bloqueo tras 5 intentos fallidos.

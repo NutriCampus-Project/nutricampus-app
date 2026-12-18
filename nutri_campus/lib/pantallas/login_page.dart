@@ -35,12 +35,13 @@ class _LoginPageState extends State<LoginPage> {
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(_correo.text, _password.text);
-    if (!ok && mounted && auth.correoPorVerificar != null) {
+    final porVerificar = auth.correoPorVerificar;
+    if (!ok && mounted && porVerificar != null) {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => VerificarCorreoPage(
-            correo: auth.correoPorVerificar!,
+            correo: porVerificar,
             reenviarAlAbrir: true,
           ),
         ),

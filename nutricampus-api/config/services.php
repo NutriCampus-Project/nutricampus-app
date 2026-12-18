@@ -54,7 +54,7 @@ return [
         'campus_geofence_enabled' => filter_var(env('NUTRICAMPUS_CAMPUS_GEOFENCE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'gps_extra_margin_m' => max(0, (int) env('NUTRICAMPUS_GPS_EXTRA_MARGIN_M', 0)),
         'guest_rate_limit_enabled' => filter_var(env('NUTRICAMPUS_GUEST_RATE_LIMIT', false), FILTER_VALIDATE_BOOLEAN),
-        'correo_segundo_plano' => filter_var(env('NUTRICAMPUS_CORREO_SEGUNDO_PLANO', true), FILTER_VALIDATE_BOOLEAN),
+        'slow_request_ms' => max(100, (int) env('NUTRICAMPUS_SLOW_REQUEST_MS', 3000)),
     ],
 
 ];

@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\CodigoRecuperacionMail;
 use App\Mail\CodigoVerificacionMail;
 use App\Models\User;
 use App\Repositories\UserRepository;
-use App\Support\EnvioCorreo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -34,10 +35,11 @@ class AuthController extends Controller
             'nombres' => 'required|string|max:100',
             'apellidos' => 'required|string|max:100',
             'correo' => ['required', 'email', 'regex:'.self::REGEX_CORREO_UNAP],
-            'rol' => 'required|in:Estudiante,Docente,Administrativo,Encargado',
+            'rol' => 'required|in:Estudiante,Encargado',
             'password' => 'required|string|min:8',
         ], [
             'correo.regex' => 'Debe ingresar un correo institucional válido (@unap.edu.pe, @est.unap.edu.pe o @epg.unap.edu.pe).',
+            'rol.in' => 'Seleccione un modo válido: Estudiante o Encargado. Docentes y personal administrativo usan el modo Estudiante.',
         ]);
 
         if ($validator->fails()) {
@@ -76,9 +78,13 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $nombreCompleto = trim((string) $request->input('nombres')).' '.trim((string) $request->input('apellidos'));
+        $nombres = trim((string) $request->input('nombres'));
+        $apellidos = trim((string) $request->input('apellidos'));
+        $nombreCompleto = $nombres.' '.$apellidos;
         $datosUsuario = [
             'name' => $nombreCompleto,
+            'nombres' => $nombres,
+            'apellidos' => $apellidos,
             'email' => $correoNormalizado,
             'rol' => $rol,
             'password' => Hash::make((string) $request->input('password')),
@@ -94,7 +100,7 @@ class AuthController extends Controller
                 : $this->users->crear($datosUsuario);
 
             $this->users->reemplazarCodigoVerificacion($usuario, $codigoPlano, self::MINUTOS_VALIDEZ_OTP);
-            EnvioCorreo::enviar($usuario->email, new CodigoVerificacionMail($usuario->name, $codigoPlano, self::MINUTOS_VALIDEZ_OTP));
+            Mail::to($usuario->email)->send(new CodigoVerificacionMail($usuario->name, $codigoPlano, self::MINUTOS_VALIDEZ_OTP));
 
             DB::commit();
         } catch (Throwable $e) {
@@ -238,7 +244,7 @@ class AuthController extends Controller
         DB::beginTransaction();
         try {
             $this->users->reemplazarCodigoVerificacion($usuario, $codigoPlano, self::MINUTOS_VALIDEZ_OTP);
-            EnvioCorreo::enviar($usuario->email, new CodigoVerificacionMail($usuario->name, $codigoPlano, self::MINUTOS_VALIDEZ_OTP));
+            Mail::to($usuario->email)->send(new CodigoVerificacionMail($usuario->name, $codigoPlano, self::MINUTOS_VALIDEZ_OTP));
 
             DB::commit();
         } catch (Throwable $e) {
@@ -325,15 +331,14 @@ class AuthController extends Controller
         ], 200);
     }
 
-    /**
-     * POST /api/forgot-password: envía un código de 6 dígitos para cambiar la
-     * contraseña. Responde lo mismo exista o no la cuenta (evita enumerar correos).
-     */
     public function forgotPassword(Request $request): JsonResponse
     {
-        $correo = strtolower(trim((string) $request->input('correo', '')));
+        $correoNormalizado = strtolower(trim((string) $request->input('correo', $request->input('email', ''))));
 
-        $validator = Validator::make(['correo' => $correo], ['correo' => 'required|email']);
+        $validator = Validator::make(['correo' => $correoNormalizado], [
+            'correo' => 'required|email',
+        ]);
+
         if ($validator->fails()) {
             return response()->json([
                 'estado' => 'ERROR',
@@ -341,43 +346,52 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $usuario = $this->users->buscarPorCorreo($correo);
-        if ($usuario !== null) {
-            $codigoPlano = $this->generarCodigoOtp();
-            $this->users->reemplazarCodigoVerificacion($usuario, $codigoPlano, self::MINUTOS_VALIDEZ_OTP);
-            try {
-                EnvioCorreo::enviar($usuario->email, new CodigoVerificacionMail(
-                    $usuario->name,
-                    $codigoPlano,
-                    self::MINUTOS_VALIDEZ_OTP,
-                    'recuperacion',
-                ));
-            } catch (Throwable $e) {
-                report($e);
+        $usuario = $this->users->buscarPorCorreo($correoNormalizado);
+        if ($usuario === null) {
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'No existe una cuenta registrada con ese correo.',
+            ], 404);
+        }
 
-                return response()->json([
-                    'estado' => 'ERROR',
-                    'mensaje' => 'No se pudo enviar el correo en este momento. Intente nuevamente.',
-                ], 503);
-            }
+        if ($usuario->email_verified_at === null) {
+            return response()->json([
+                'estado' => 'ERROR',
+                'verificacion_pendiente' => true,
+                'mensaje' => 'Debe verificar su correo institucional antes de recuperar su contraseña.',
+            ], 403);
+        }
+
+        $codigoPlano = $this->generarCodigoOtp();
+
+        DB::beginTransaction();
+        try {
+            $this->users->reemplazarCodigoRecuperacion($usuario, $codigoPlano, self::MINUTOS_VALIDEZ_OTP);
+            Mail::to($usuario->email)->send(new CodigoRecuperacionMail($usuario->name, $codigoPlano, self::MINUTOS_VALIDEZ_OTP));
+
+            DB::commit();
+        } catch (Throwable $e) {
+            DB::rollBack();
+            report($e);
+
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'No se pudo enviar el código de recuperación en este momento. Intente nuevamente.',
+            ], 503);
         }
 
         return response()->json([
             'estado' => 'OK',
-            'mensaje' => 'Si el correo está registrado, recibirás un código para cambiar tu contraseña.',
+            'mensaje' => 'Se envió un código de 6 dígitos a su correo institucional para restablecer la contraseña.',
         ], 200);
     }
 
-    /**
-     * POST /api/reset-password: cambia la contraseña con el código enviado al
-     * correo, cierra las demás sesiones e inicia sesión.
-     */
     public function resetPassword(Request $request): JsonResponse
     {
-        $correo = strtolower(trim((string) $request->input('correo', '')));
+        $correoNormalizado = strtolower(trim((string) $request->input('correo', $request->input('email', ''))));
 
         $validator = Validator::make([
-            'correo' => $correo,
+            'correo' => $correoNormalizado,
             'codigo' => $request->input('codigo'),
             'password' => $request->input('password'),
         ], [
@@ -385,9 +399,9 @@ class AuthController extends Controller
             'codigo' => 'required|digits:6',
             'password' => 'required|string|min:8',
         ], [
-            'codigo.digits' => 'El código debe tener exactamente 6 dígitos numéricos.',
-            'password.min' => 'La nueva contraseña debe tener al menos 8 caracteres.',
+            'codigo.digits' => 'El código de recuperación debe tener exactamente 6 dígitos numéricos.',
         ]);
+
         if ($validator->fails()) {
             return response()->json([
                 'estado' => 'ERROR',
@@ -395,27 +409,56 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $usuario = $this->users->buscarPorCorreo($correo);
+        $usuario = $this->users->buscarPorCorreo($correoNormalizado);
         if ($usuario === null) {
             return response()->json([
                 'estado' => 'ERROR',
-                'mensaje' => 'El código es incorrecto o ha expirado. Solicite uno nuevo.',
+                'mensaje' => 'No existe una cuenta registrada con ese correo.',
+            ], 404);
+        }
+
+        $registro = $this->users->obtenerUltimoCodigoRecuperacion($usuario);
+        if ($registro === null || $registro->expires_at->isPast()) {
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'El código de recuperación ha expirado o no existe. Solicite uno nuevo.',
             ], 422);
         }
 
-        $error = $this->comprobarCodigo($usuario, (string) $request->input('codigo'));
-        if ($error !== null) {
-            return $error;
+        if ($registro->attempts >= self::MAX_INTENTOS_OTP) {
+            $this->users->eliminarCodigosRecuperacion($usuario);
+
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'Se superó el máximo de 5 intentos. Solicite un nuevo código de recuperación.',
+            ], 429);
+        }
+
+        $codigo = (string) $request->input('codigo');
+        if (! Hash::check($codigo, $registro->codigo_hash)) {
+            $registro->attempts = $registro->attempts + 1;
+            $registro->save();
+
+            if ($registro->attempts >= self::MAX_INTENTOS_OTP) {
+                $this->users->eliminarCodigosRecuperacion($usuario);
+
+                return response()->json([
+                    'estado' => 'ERROR',
+                    'mensaje' => 'Se superó el máximo de 5 intentos. Solicite un nuevo código de recuperación.',
+                ], 429);
+            }
+
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'Código de recuperación incorrecto.',
+            ], 422);
         }
 
         DB::transaction(function () use ($usuario, $request): void {
-            $datos = ['password' => Hash::make((string) $request->input('password'))];
-            // El código llegó a su correo: la cuenta queda verificada.
-            if ($usuario->email_verified_at === null) {
-                $datos['email_verified_at'] = now();
-            }
-            $this->users->actualizar($usuario, $datos);
-            $this->users->eliminarCodigosVerificacion($usuario);
+            $this->users->actualizar($usuario, [
+                'password' => Hash::make((string) $request->input('password')),
+            ]);
+            $this->users->eliminarCodigosRecuperacion($usuario);
             $usuario->tokens()->delete();
         });
 
@@ -423,21 +466,19 @@ class AuthController extends Controller
 
         return response()->json([
             'estado' => 'OK',
-            'mensaje' => 'Contraseña actualizada correctamente.',
+            'mensaje' => 'Contraseña restablecida correctamente.',
             'token' => $token,
             'usuario' => $this->formatearUsuario($usuario),
         ], 200);
     }
 
-    /**
-     * PUT /api/me: actualiza nombres y apellidos.
-     */
     public function updateProfile(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'nombres' => 'required|string|max:100',
             'apellidos' => 'required|string|max:100',
         ]);
+
         if ($validator->fails()) {
             return response()->json([
                 'estado' => 'ERROR',
@@ -447,8 +488,14 @@ class AuthController extends Controller
 
         /** @var User $usuario */
         $usuario = $request->user();
-        $nombre = trim((string) $request->input('nombres')).' '.trim((string) $request->input('apellidos'));
-        $this->users->actualizar($usuario, ['name' => $nombre]);
+        $nombres = trim((string) $request->input('nombres'));
+        $apellidos = trim((string) $request->input('apellidos'));
+
+        $this->users->actualizar($usuario, [
+            'name' => $nombres.' '.$apellidos,
+            'nombres' => $nombres,
+            'apellidos' => $apellidos,
+        ]);
 
         return response()->json([
             'estado' => 'OK',
@@ -457,19 +504,13 @@ class AuthController extends Controller
         ], 200);
     }
 
-    /**
-     * PUT /api/me/password: cambia la contraseña conociendo la actual y cierra
-     * las demás sesiones.
-     */
     public function updatePassword(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'password_actual' => 'required|string',
-            'password' => 'required|string|min:8|different:password_actual',
-        ], [
-            'password.min' => 'La nueva contraseña debe tener al menos 8 caracteres.',
-            'password.different' => 'La nueva contraseña debe ser distinta de la actual.',
+            'password' => 'required|string|min:8',
         ]);
+
         if ($validator->fails()) {
             return response()->json([
                 'estado' => 'ERROR',
@@ -479,16 +520,22 @@ class AuthController extends Controller
 
         /** @var User $usuario */
         $usuario = $request->user();
+
         if (! Hash::check((string) $request->input('password_actual'), $usuario->password)) {
             return response()->json([
                 'estado' => 'ERROR',
-                'mensaje' => 'La contraseña actual no es correcta.',
+                'mensaje' => 'La contraseña actual es incorrecta.',
             ], 422);
         }
 
-        $this->users->actualizar($usuario, ['password' => Hash::make((string) $request->input('password'))]);
-        $actual = $usuario->currentAccessToken();
-        $usuario->tokens()->when($actual !== null, fn ($q) => $q->where('id', '!=', $actual->id))->delete();
+        $this->users->actualizar($usuario, [
+            'password' => Hash::make((string) $request->input('password')),
+        ]);
+
+        $tokenActualId = $usuario->currentAccessToken()?->id;
+        if ($tokenActualId !== null) {
+            $usuario->tokens()->where('id', '!=', $tokenActualId)->delete();
+        }
 
         return response()->json([
             'estado' => 'OK',
@@ -496,82 +543,49 @@ class AuthController extends Controller
         ], 200);
     }
 
-    /**
-     * DELETE /api/me: elimina la cuenta, su historial y sus fotos (requisito de
-     * Google Play para apps con registro).
-     */
-    public function destroyAccount(Request $request): JsonResponse
+    public function deleteAccount(Request $request): JsonResponse
     {
-        /** @var User $usuario */
-        $usuario = $request->user();
+        $validator = Validator::make($request->all(), [
+            'password' => 'required|string',
+        ]);
 
-        if (! Hash::check((string) $request->input('password', ''), $usuario->password)) {
+        if ($validator->fails()) {
             return response()->json([
                 'estado' => 'ERROR',
-                'mensaje' => 'La contraseña no es correcta.',
+                'mensaje' => $validator->errors()->first(),
             ], 422);
         }
 
-        $fotos = $usuario->analisisNutricionales()->whereNotNull('imagen_path')->pluck('imagen_path')->all();
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        if (! Hash::check((string) $request->input('password'), $usuario->password)) {
+            return response()->json([
+                'estado' => 'ERROR',
+                'mensaje' => 'Contraseña incorrecta.',
+            ], 422);
+        }
+
+        $imagenes = $usuario->analisisNutricionales()
+            ->whereNotNull('imagen_path')
+            ->pluck('imagen_path')
+            ->all();
 
         DB::transaction(function () use ($usuario): void {
             $usuario->tokens()->delete();
             $usuario->delete();
         });
 
-        if ($fotos !== []) {
-            Storage::disk('public')->delete($fotos);
+        foreach ($imagenes as $ruta) {
+            if (is_string($ruta) && $ruta !== '') {
+                Storage::disk('public')->delete($ruta);
+            }
         }
 
         return response()->json([
             'estado' => 'OK',
-            'mensaje' => 'Tu cuenta y tus datos fueron eliminados.',
+            'mensaje' => 'Cuenta eliminada correctamente.',
         ], 200);
-    }
-
-    /**
-     * Valida un código de 6 dígitos (vigencia e intentos). Devuelve null si es
-     * correcto o la respuesta de error.
-     */
-    private function comprobarCodigo(User $usuario, string $codigo): ?JsonResponse
-    {
-        $registro = $this->users->obtenerUltimoCodigoVerificacion($usuario);
-        if ($registro === null || $registro->expires_at->isPast()) {
-            return response()->json([
-                'estado' => 'ERROR',
-                'mensaje' => 'El código ha expirado o no existe. Solicite uno nuevo.',
-            ], 422);
-        }
-
-        if ($registro->attempts >= self::MAX_INTENTOS_OTP) {
-            $this->users->eliminarCodigosVerificacion($usuario);
-
-            return response()->json([
-                'estado' => 'ERROR',
-                'mensaje' => 'Se superó el máximo de 5 intentos. Solicite un nuevo código.',
-            ], 429);
-        }
-
-        if (! Hash::check($codigo, $registro->codigo_hash)) {
-            $registro->attempts = $registro->attempts + 1;
-            $registro->save();
-
-            if ($registro->attempts >= self::MAX_INTENTOS_OTP) {
-                $this->users->eliminarCodigosVerificacion($usuario);
-
-                return response()->json([
-                    'estado' => 'ERROR',
-                    'mensaje' => 'Se superó el máximo de 5 intentos. Solicite un nuevo código.',
-                ], 429);
-            }
-
-            return response()->json([
-                'estado' => 'ERROR',
-                'mensaje' => 'Código incorrecto.',
-            ], 422);
-        }
-
-        return null;
     }
 
     private function generarCodigoOtp(): string
@@ -580,12 +594,24 @@ class AuthController extends Controller
     }
 
     /**
-     * @return array{id: int, nombre_completo: string, correo: string, rol: string}
+     * @return array{id: int, nombres: string, apellidos: string, nombre_completo: string, correo: string, rol: string}
      */
     private function formatearUsuario(User $usuario): array
     {
+        $nombres = trim((string) ($usuario->nombres ?? ''));
+        $apellidos = trim((string) ($usuario->apellidos ?? ''));
+
+        if ($nombres === '' && trim($usuario->name) !== '') {
+            $partes = preg_split('/\s+/', trim($usuario->name)) ?: [];
+            $corte = count($partes) >= 4 ? 2 : 1;
+            $nombres = implode(' ', array_slice($partes, 0, $corte));
+            $apellidos = implode(' ', array_slice($partes, $corte));
+        }
+
         return [
             'id' => $usuario->id,
+            'nombres' => $nombres,
+            'apellidos' => $apellidos,
             'nombre_completo' => $usuario->name,
             'correo' => $usuario->email,
             'rol' => $usuario->rol,

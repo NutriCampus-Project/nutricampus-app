@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MenuDiario extends Model
 {
-    public const TURNOS = ['Desayuno', 'Almuerzo', 'Cena'];
+    public const TURNOS = ['Desayuno', 'Almuerzo'];
 
     protected $table = 'menus';
 

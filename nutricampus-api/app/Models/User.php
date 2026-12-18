@@ -22,8 +22,12 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'nombres',
+        'apellidos',
         'email',
         'rol',
+        'meta_kcal',
+        'meta_vasos_agua',
         'password',
         'email_verified_at',
     ];
@@ -54,6 +58,11 @@ class User extends Authenticatable
     public function verificationCodes(): HasMany
     {
         return $this->hasMany(EmailVerificationCode::class, 'user_id');
+    }
+
+    public function passwordResetCodes(): HasMany
+    {
+        return $this->hasMany(PasswordResetCode::class, 'user_id');
     }
 
     public function menus(): HasMany

@@ -27,7 +27,7 @@ class ValidacionMenuService
             return 'Fecha no válida. Use el formato AAAA-MM-DD.';
         }
         if (! in_array($turno, MenuDiario::TURNOS, true)) {
-            return 'Turno no válido. Seleccione Desayuno, Almuerzo o Cena.';
+            return 'Turno no válido. Seleccione Desayuno o Almuerzo.';
         }
         if (count($platos) === 0) {
             return 'El menú debe tener al menos un plato.';

@@ -73,32 +73,13 @@ class HistorialRepository
             return false;
         }
 
-        if ($analisis->imagen_path !== null) {
-            Storage::disk('public')->delete($analisis->imagen_path);
-        }
+        $imagenPath = $analisis->imagen_path;
         $analisis->delete();
 
+        if (is_string($imagenPath) && $imagenPath !== '') {
+            Storage::disk('public')->delete($imagenPath);
+        }
+
         return true;
-    }
-
-    /**
-     * Totales de hoy (zona horaria de la app, America/Lima).
-     *
-     * @return array{cantidad: int, calorias: float, proteinas: float, carbohidratos: float}
-     */
-    public function resumenDeHoy(int $userId): array
-    {
-        $fila = AnalisisNutricional::where('user_id', $userId)
-            ->where('created_at', '>=', now()->startOfDay())
-            ->where('created_at', '<=', now()->endOfDay())
-            ->selectRaw('COUNT(*) as cantidad, COALESCE(SUM(calorias_kcal),0) as calorias, COALESCE(SUM(proteinas_g),0) as proteinas, COALESCE(SUM(carbohidratos_g),0) as carbohidratos')
-            ->first();
-
-        return [
-            'cantidad' => (int) ($fila->cantidad ?? 0),
-            'calorias' => round((float) ($fila->calorias ?? 0), 1),
-            'proteinas' => round((float) ($fila->proteinas ?? 0), 1),
-            'carbohidratos' => round((float) ($fila->carbohidratos ?? 0), 1),
-        ];
     }
 }

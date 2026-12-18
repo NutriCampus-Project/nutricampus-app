@@ -8,16 +8,12 @@
     <div style="max-width: 520px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px;">
         <h2 style="margin-top: 0; color: #0f766e;">NutriCampus - UNA Puno</h2>
         <p>Hola, <strong>{{ $nombreUsuario }}</strong>:</p>
-        @if (($proposito ?? 'verificacion') === 'recuperacion')
-        <p>Recibimos una solicitud para cambiar la contraseña de tu cuenta en NutriCampus. Usa este código:</p>
-        @else
         <p>Usa el siguiente código de verificación para activar tu cuenta institucional en NutriCampus:</p>
-        @endif
         <div style="margin: 20px 0; padding: 16px; background-color: #f0fdfa; border: 1px dashed #0f766e; border-radius: 6px; text-align: center;">
             <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #115e59;">{{ $codigo }}</span>
         </div>
         <p>Este código es válido durante <strong>{{ $minutosValidez }} minutos</strong>.</p>
-        <p style="font-size: 13px; color: #6b7280; margin-bottom: 0;">Si no solicitaste esto, puedes ignorar este mensaje.</p>
+        <p style="font-size: 13px; color: #6b7280; margin-bottom: 0;">Si no solicitaste este registro, puedes ignorar este mensaje.</p>
     </div>
 </body>
 </html>

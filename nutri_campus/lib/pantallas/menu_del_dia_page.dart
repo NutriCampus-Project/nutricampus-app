@@ -30,12 +30,32 @@ class _MenuDelDiaPageState extends State<MenuDelDiaPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<MenuProvider>().cargar(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cargarHoy();
+      // Meta calórica y agua guardadas en el servidor (RF17, RF18).
+      context.read<ConfigProvider>().sincronizar();
+    });
     _reloj = Timer.periodic(const Duration(minutes: 1), (_) {
       final nuevo = saludoSegunHora();
       if (nuevo != _saludo && mounted) setState(() => _saludo = nuevo);
+    });
+  }
+
+  /// Descarga el menú y, si es el de hoy, lo usa en el recordatorio del día.
+  Future<void> _cargarHoy() async {
+    final mp = context.read<MenuProvider>();
+    final config = context.read<ConfigProvider>();
+    await mp.cargar();
+    final hoy = DateTime.now();
+    if (mp.error != null ||
+        mp.fecha.year != hoy.year ||
+        mp.fecha.month != hoy.month ||
+        mp.fecha.day != hoy.day) {
+      return;
+    }
+    await config.avisarMenuDeHoy({
+      for (final m in mp.menus)
+        if (m.platos.isNotEmpty) m.turno: [for (final p in m.platos) p.nombre],
     });
   }
 

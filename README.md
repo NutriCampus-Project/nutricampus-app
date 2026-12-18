@@ -10,7 +10,7 @@ El backend (Laravel + MySQL) está en [nutricampus-api](https://github.com/Nutri
 
 | Pantalla | Funcionalidad | Requisito |
 |---|---|---|
-| Registro | Nombres, apellidos, correo institucional (@est.unap.edu.pe o @unap.edu.pe), rol y contraseña | RF01 |
+| Registro | Nombres, apellidos, correo institucional (@est.unap.edu.pe o @unap.edu.pe), modo (Estudiante o Encargado) y contraseña | RF01 |
 | Inicio de sesión | Correo y contraseña, token guardado en el dispositivo | RF02 |
 | Gestión del menú (Encargado) | Registrar, editar y eliminar desayuno o almuerzo con sus platos | RF03 |
 | Menú del día (principal) | Menú vigente, navegación por fechas, botón "Escanear alimento" | RF04, RNF05 |
@@ -18,6 +18,10 @@ El backend (Laravel + MySQL) está en [nutricampus-api](https://github.com/Nutri
 | Cámara / galería | Tomar o elegir la foto del plato (solo con ubicación validada) | RF07 |
 | Reporte nutricional | Alimentos detectados con kcal, proteínas y carbohidratos | RF08, RF09 |
 | Historial y perfil | Análisis anteriores, resumen del día, detalle y eliminación | RF10 |
+| Meta y agua | Meta calórica y vasos de agua guardados en el teléfono y en el servidor | RF17, RF18 |
+| Recordatorio del menú | Notificación diaria con el desayuno y el almuerzo (Configuración) | — |
+| Rendimiento | Tiempos de la API frente a los objetivos y disponibilidad (Configuración) | RNF01, RNF02, RNF07 |
+| Panel web del Encargado | Publicar, editar y eliminar menús desde el navegador en `/panel` de la API | RF03 |
 
 Flujo del escáner: 1 toque en **Escanear alimento** → validación GPS (polígono del campus con margen de 15 m) → 1 toque en **Tomar foto** o **Elegir de la galería** → 1 toque para capturar → reporte. Son 3 toques como máximo (RNF05).
 
