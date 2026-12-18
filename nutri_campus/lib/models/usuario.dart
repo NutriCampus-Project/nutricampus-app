@@ -21,11 +21,23 @@ class Usuario {
       '${nombres.isNotEmpty ? nombres[0] : ''}${apellidos.isNotEmpty ? apellidos[0] : ''}'
           .toUpperCase();
 
-  factory Usuario.fromJson(Map<String, dynamic> j) => Usuario(
-        id: (j['id'] as num).toInt(),
-        nombres: j['nombres'] ?? '',
-        apellidos: j['apellidos'] ?? '',
-        correo: j['correo'] ?? '',
-        rol: j['rol'] ?? 'Estudiante',
-      );
+  factory Usuario.fromJson(Map<String, dynamic> j) {
+    var nombres = (j['nombres'] ?? '').toString();
+    var apellidos = (j['apellidos'] ?? '').toString();
+    // Algunas versiones de la API envían solo "nombre_completo".
+    final completo = (j['nombre_completo'] ?? '').toString().trim();
+    if (nombres.isEmpty && completo.isNotEmpty) {
+      final partes = completo.split(RegExp(r'\s+'));
+      final corte = partes.length >= 4 ? 2 : 1;
+      nombres = partes.take(corte).join(' ');
+      apellidos = partes.skip(corte).join(' ');
+    }
+    return Usuario(
+      id: (j['id'] as num).toInt(),
+      nombres: nombres,
+      apellidos: apellidos,
+      correo: (j['correo'] ?? j['email'] ?? '').toString(),
+      rol: (j['rol'] ?? 'Estudiante').toString(),
+    );
+  }
 }

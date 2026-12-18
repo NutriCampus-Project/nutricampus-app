@@ -122,4 +122,81 @@ void main() {
     expect(find.textContaining('Acceso denegado'), findsWidgets);
     expect(find.text('Menú del día'), findsNothing);
   });
+
+  testWidgets('Cuenta sin verificar: pide el código y luego inicia sesión',
+      (tester) async {
+    _pantallaCelular(tester);
+    SharedPreferences.setMockInitialValues({});
+    final rutas = <String>[];
+    final api = ApiClient(cliente: MockClient((req) async {
+      final ruta = req.url.path;
+      rutas.add(ruta.split('/').last);
+      if (ruta.endsWith('/login')) {
+        return http.Response(
+            jsonEncode({
+              'estado': 'ERROR',
+              'verificacion_pendiente': true,
+              'mensaje': 'Debe verificar su correo institucional.'
+            }),
+            403);
+      }
+      if (ruta.endsWith('/resend-code')) {
+        return http.Response(jsonEncode({'estado': 'OK'}), 200);
+      }
+      if (ruta.endsWith('/verify-email')) {
+        final cuerpo = jsonDecode(req.body) as Map<String, dynamic>;
+        if (cuerpo['codigo'] != '123456') {
+          return http.Response(
+              jsonEncode({'estado': 'ERROR', 'mensaje': 'Código incorrecto.'}),
+              422);
+        }
+        return http.Response(
+            jsonEncode({
+              'estado': 'OK',
+              'token': '2|xyz',
+              'usuario': {
+                'id': 2,
+                'nombre_completo': 'Luis Mamani',
+                'correo': '2023@est.unap.edu.pe',
+                'rol': 'Estudiante'
+              }
+            }),
+            200);
+      }
+      if (ruta.endsWith('/menus')) {
+        return http.Response(jsonEncode({'estado': 'OK', 'menus': []}), 200);
+      }
+      if (ruta.endsWith('/historial')) {
+        return http.Response(jsonEncode({'estado': 'OK', 'analisis': []}), 200);
+      }
+      return http.Response('{}', 404);
+    }));
+
+    Future<void> esperar() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(NutriCampusApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextFormField).at(0), '2023@est.unap.edu.pe');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Secreta2026');
+    await tester.tap(find.text('Iniciar sesión'));
+    await esperar();
+
+    expect(find.text('Verifica tu correo'), findsOneWidget);
+    expect(rutas, contains('resend-code'));
+
+    await tester.enterText(find.byType(TextField).last, '111111');
+    await esperar();
+    expect(find.textContaining('Código incorrecto'), findsWidgets);
+    expect(find.text('Verifica tu correo'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await esperar();
+    expect(find.text('Verifica tu correo'), findsNothing);
+    expect(find.text('Menú del día'), findsOneWidget);
+  });
 }

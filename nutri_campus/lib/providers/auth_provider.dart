@@ -19,6 +19,9 @@ class AuthProvider extends ChangeNotifier {
   bool ocupado = false;
   String? error;
 
+  /// Correo que se registró pero aún no confirma su código de 6 dígitos.
+  String? correoPorVerificar;
+
   Future<void> iniciar() async {
     await api.cargar();
     if (!api.tieneToken) {
@@ -39,12 +42,22 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> login(String correo, String password) => _ejecutar(() async {
-        final r = await api.post('/login', {
-          'correo': correo.trim().toLowerCase(),
-          'password': password,
-        });
-        await _abrirSesion(r);
+    correoPorVerificar = null;
+    try {
+      final r = await api.post('/login', {
+        'correo': correo.trim().toLowerCase(),
+        'password': password,
       });
+      await _abrirSesion(r);
+    } on ApiException catch (e) {
+      // Cuenta creada pero sin verificar: la pantalla de login abrirá la
+      // de verificación.
+      if (e.cuerpo?['verificacion_pendiente'] == true) {
+        correoPorVerificar = correo.trim().toLowerCase();
+      }
+      rethrow;
+    }
+  });
 
   Future<bool> registrar({
     required String nombres,
@@ -52,17 +65,43 @@ class AuthProvider extends ChangeNotifier {
     required String correo,
     required String rol,
     required String password,
-  }) =>
+  }) => _ejecutar(() async {
+    final r = await api.post('/register', {
+      'nombres': nombres.trim(),
+      'apellidos': apellidos.trim(),
+      'correo': correo.trim().toLowerCase(),
+      'rol': rol,
+      'password': password,
+    });
+    if (r['token'] == null) {
+      // La API envió un código al correo: falta verificarlo.
+      correoPorVerificar = correo.trim().toLowerCase();
+      return;
+    }
+    correoPorVerificar = null;
+    await _abrirSesion(r);
+  });
+
+  /// Confirma el código de 6 dígitos enviado al correo e inicia sesión.
+  Future<bool> verificarCodigo(String correo, String codigo) =>
       _ejecutar(() async {
-        final r = await api.post('/register', {
-          'nombres': nombres.trim(),
-          'apellidos': apellidos.trim(),
-          'correo': correo.trim().toLowerCase(),
-          'rol': rol,
-          'password': password,
+        final r = await api.post('/verify-email', {
+          'correo': correo,
+          'codigo': codigo,
         });
+        correoPorVerificar = null;
+        if (r['token'] == null) {
+          throw ApiException(
+            'Correo verificado. Ahora inicia sesión con tu contraseña.',
+          );
+        }
         await _abrirSesion(r);
       });
+
+  /// Pide a la API un código nuevo.
+  Future<bool> reenviarCodigo(String correo) => _ejecutar(() async {
+    await api.post('/resend-code', {'correo': correo});
+  });
 
   Future<void> logout() async {
     try {

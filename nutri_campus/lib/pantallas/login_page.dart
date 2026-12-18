@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/comunes.dart';
 import 'registro_page.dart';
+import 'verificar_correo_page.dart';
 
 /// Inicio de sesión (RF02).
 class LoginPage extends StatefulWidget {
@@ -33,7 +34,17 @@ class _LoginPageState extends State<LoginPage> {
     FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final ok = await auth.login(_correo.text, _password.text);
-    if (!ok && mounted) {
+    if (!ok && mounted && auth.correoPorVerificar != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VerificarCorreoPage(
+            correo: auth.correoPorVerificar!,
+            reenviarAlAbrir: true,
+          ),
+        ),
+      );
+    } else if (!ok && mounted) {
       mostrarMensaje(
         context,
         auth.error ?? 'No se pudo iniciar sesión.',
