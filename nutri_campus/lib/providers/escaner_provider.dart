@@ -98,6 +98,8 @@ class EscanerProvider extends ChangeNotifier {
           : {
               ...(r['reporte'] as Map<String, dynamic>),
               'id': r['analisis_id'] ?? 0,
+              'imagen_url': r['imagen_url'],
+              'fecha': r['fecha'],
             };
       resultado = AnalisisNutricional.fromJson(datos);
       etapa = EtapaEscaner.listo;

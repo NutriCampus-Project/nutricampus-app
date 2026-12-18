@@ -246,7 +246,7 @@ class _VerificarCorreoPageState extends State<VerificarCorreoPage> {
                           ),
                         ).entrada(2),
                         const SizedBox(height: 26),
-                        _CasillasCodigo(
+                        CasillasCodigo(
                           key: ValueKey(_errores),
                           controlador: _codigo,
                           foco: _foco,
@@ -322,14 +322,14 @@ class _VerificarCorreoPageState extends State<VerificarCorreoPage> {
 /// Seis casillas para el código, con un campo de texto invisible detrás que
 /// recibe el teclado (también admite autocompletar el código desde el SMS o
 /// correo en Android).
-class _CasillasCodigo extends StatelessWidget {
+class CasillasCodigo extends StatelessWidget {
   final TextEditingController controlador;
   final FocusNode foco;
   final int largo;
   final bool conError;
   final VoidCallback alCompletar;
 
-  const _CasillasCodigo({
+  const CasillasCodigo({
     super.key,
     required this.controlador,
     required this.foco,

@@ -83,6 +83,15 @@ class ApiClient {
     ),
   );
 
+  Future<Map<String, dynamic>> deleteConCuerpo(String ruta, Object cuerpo) =>
+      _enviar(
+        () => _http.delete(
+          _uri(ruta),
+          headers: {..._cabeceras, 'Content-Type': 'application/json'},
+          body: jsonEncode(cuerpo),
+        ),
+      );
+
   Future<Map<String, dynamic>> delete(String ruta) =>
       _enviar(() => _http.delete(_uri(ruta), headers: _cabeceras));
 
