@@ -24,7 +24,7 @@ Flujo del escáner: 1 toque en **Escanear alimento** → validación GPS (políg
 ## Estructura
 
 ```
-nutri_campus/lib/
+lib/
 ├── main.dart                    MultiProvider + navegación según la sesión
 ├── core/                        ApiClient (HTTP + token Bearer), AppConfig (URL de la API)
 ├── models/                      Usuario, MenuDiario/Plato, AnalisisNutricional/AlimentoDetectado
@@ -44,7 +44,6 @@ Requisitos: Flutter 3.41 o superior (Dart 3.11), Android Studio con un emulador 
 2. En esta carpeta:
 
 ```bash
-cd nutri_campus
 flutter pub get
 flutter run
 ```
@@ -55,7 +54,7 @@ Por defecto la app usa la API desplegada en AWS: `https://13-185-33-65.sslip.io/
 flutter build apk --release --dart-define=API_URL=https://tu-servidor/api
 ```
 
-El APK queda en `nutri_campus/build/app/outputs/flutter-apk/app-release.apk`. GitHub Actions también genera el APK en cada push (pestaña Actions → artefacto `NutriCampus-apk`).
+El APK queda en `build/app/outputs/flutter-apk/app-release.apk`. GitHub Actions también genera el APK en cada push (pestaña Actions → artefacto `NutriCampus-apk`).
 
 ### Probar el escáner fuera del campus
 
@@ -66,7 +65,6 @@ Usuarios de prueba: `encargado@unap.edu.pe` / `Comedor2026` y `estudiante@unap.e
 ## Pruebas
 
 ```bash
-cd nutri_campus
 flutter test
 ```
 

@@ -11,9 +11,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: nutri_campus
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,7 +19,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          # Misma versión con la que se creó el proyecto (ver nutri_campus/.metadata).
+          # Misma versión con la que se creó el proyecto (ver .metadata).
           # Las versiones 3.47+ exigen Gradle 9.3.
           flutter-version: '3.41.6'
           channel: stable
@@ -36,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: NutriCampus-apk
-          path: nutri_campus/build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
       # Publica el APK como descarga directa en la sección Releases (solo en main).
       - name: Publicar APK en Releases
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -47,7 +44,7 @@ jobs:
           body: APK compilado automáticamente desde main. API configurada por defecto en https://13-185-33-65.sslip.io/api
           prerelease: false
           make_latest: true
-          files: nutri_campus/build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/app-release.apk
       # APK de prueba de otras ramas (no reemplaza a apk-ultima).
       - name: Publicar APK de prueba en Releases
         if: github.ref != 'refs/heads/main' && github.event_name == 'push'
@@ -59,4 +56,4 @@ jobs:
           body: APK de prueba compilado desde la rama ${{ github.ref_name }} (commit ${{ github.sha }}). No es la versión oficial; la oficial es apk-ultima.
           prerelease: true
           make_latest: false
-          files: nutri_campus/build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/app-release.apk
