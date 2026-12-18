@@ -192,4 +192,53 @@ void main() {
       expect(p.errorHistorial, isNotNull);
     });
   });
+
+  group('Interruptor de GPS de la API', () {
+    test('geofence_activo=false: no exige estar en el campus', () async {
+      final api = ApiClient(cliente: MockClient((req) async => http.Response(
+          jsonEncode({'estado': 'OK', 'dentro_campus': true, 'geofence_activo': false}), 200)));
+      expect(await EscanerProvider(api).gpsObligatorio(), isFalse);
+    });
+
+    test('geofence_activo=true o API sin el campo: exige GPS', () async {
+      final activa = ApiClient(cliente: MockClient((req) async => http.Response(
+          jsonEncode({'estado': 'OK', 'dentro_campus': false, 'geofence_activo': true}), 200)));
+      expect(await EscanerProvider(activa).gpsObligatorio(), isTrue);
+      final antigua = ApiClient(cliente: MockClient((req) async =>
+          http.Response('{"message":"Not Found"}', 404)));
+      expect(await EscanerProvider(antigua).gpsObligatorio(), isTrue);
+    });
+
+    test('lee todas las zonas activas', () async {
+      final api = ApiClient(cliente: MockClient((req) async {
+        if (req.url.path.endsWith('/zona-campus')) return http.Response('{}', 404);
+        Map<String, dynamic> z(int id, double lat) => {
+              'id': id,
+              'poligono': [
+                {'lat': lat, 'lng': -70.02},
+                {'lat': lat, 'lng': -70.01},
+                {'lat': lat + 0.005, 'lng': -70.01},
+              ],
+              'margen_error_m': 15,
+              'activa': true,
+            };
+        return http.Response(
+            jsonEncode({'estado': 'OK', 'zona': z(1, -15.83), 'zonas': [z(1, -15.83), z(2, -15.70)]}), 200);
+      }));
+      final p = EscanerProvider(api);
+      await p.zona();
+      expect(p.zonasExtra.length, 1);
+    });
+
+    test('sin coordenadas no se envían latitud ni longitud', () async {
+      late String cuerpo;
+      final api = ApiClient(cliente: MockClient((req) async {
+        cuerpo = req.body;
+        return http.Response.bytes(
+            utf8.encode(jsonEncode({'estado': 'OK', 'analisis': _analisis()})), 201);
+      }));
+      await EscanerProvider(api).analizar(bytes: [1], nombreArchivo: 'p.jpg');
+      expect(cuerpo, isNot(contains('name="latitud"')));
+    });
+  });
 }

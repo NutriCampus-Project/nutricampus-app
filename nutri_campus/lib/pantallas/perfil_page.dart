@@ -282,7 +282,7 @@ class PerfilPage extends StatelessWidget {
                             color: NcColores.calorias,
                             titulo: 'Escáner nutricional',
                             subtitulo:
-                                'Disponible solo dentro de la Ciudad Universitaria de la UNA Puno.',
+                                'Puede pedir tu ubicación si el comedor activa el control de campus.',
                           ),
                           const Divider(indent: 64),
                           _Opcion(
